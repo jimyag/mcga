@@ -13,7 +13,7 @@ Clipboard parser for macOS and Windows. MCGA watches the clipboard, runs built-i
 - Parser settings window with Chinese / English UI, light / dark theme, and per-parser toggles.
 - On macOS:
   - Copying the same text again moves its history entry up instead of adding a duplicate.
-  - The history window pins items to the top, deletes one item with `⌘⌫`, and pastes one of the first nine with `⌘1`–`⌘9`. Clearing history asks first and keeps pinned items.
+  - The history window filters by type (text, image or file; `Tab` and `⇧Tab`), time (today, last 7 or 30 days; `⌘T` and `⌘⇧T`) and parser category (`⌘P` and `⌘⇧P`), pins items to the top, deletes one item with `⌘⌫`, and pastes one of the first nine shown with `⌘1`–`⌘9`. Clearing history asks first, keeps pinned items, and ignores the filters and search.
   - Copied images are kept at full size, so copying them back from history loses nothing.
   - Parser results follow the interface language.
   - The popup can be turned off, its duration set, and each parser set to keep its results in history only.

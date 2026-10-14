@@ -592,6 +592,11 @@ enum TextKey {
     case kindText
     case kindImage
     case kindFile
+    case all
+    case contentKind
+    case timeRange
+    case lastDays
+    case parserCategory
     case searchParsers
     case enabledParsersCount
     case parserGroupCount
@@ -765,6 +770,16 @@ enum TextKey {
         case (.en, .kindImage): "Image"
         case (.zh, .kindFile): "文件"
         case (.en, .kindFile): "File"
+        case (.zh, .all): "全部"
+        case (.en, .all): "All"
+        case (.zh, .contentKind): "类型"
+        case (.en, .contentKind): "Type"
+        case (.zh, .timeRange): "时间"
+        case (.en, .timeRange): "Time"
+        case (.zh, .lastDays): "近 %d 天"
+        case (.en, .lastDays): "%d days"
+        case (.zh, .parserCategory): "解析分类"
+        case (.en, .parserCategory): "Parser category"
         case (.zh, .searchParsers): "搜索名称、描述或示例"
         case (.en, .searchParsers): "Search names, descriptions, or examples"
         case (.zh, .enabledParsersCount): "已启用 %d / %d"

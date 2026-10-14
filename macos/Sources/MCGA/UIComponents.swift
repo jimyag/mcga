@@ -76,6 +76,24 @@ extension ParserCategory {
     }
 }
 
+extension HistoryContentKind {
+    var symbolName: String {
+        switch self {
+        case .text: "text.alignleft"
+        case .image: "photo"
+        case .file: "doc"
+        }
+    }
+
+    var title: TextKey {
+        switch self {
+        case .text: .kindText
+        case .image: .kindImage
+        case .file: .kindFile
+        }
+    }
+}
+
 struct InteractiveIconButtonStyle: ButtonStyle {
     @State private var isHovered = false
 

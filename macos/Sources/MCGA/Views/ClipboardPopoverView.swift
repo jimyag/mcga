@@ -12,6 +12,12 @@ struct ClipboardPopoverView: View {
     /// Opens an image in the viewer window; the URL is the file "Open in Preview" hands over.
     let showImage: (NSImage, URL) -> Void
     @State private var searchText = ""
+    /// nil shows every kind.
+    @State private var kindFilter: HistoryContentKind?
+    /// Calendar days back, today included; nil shows any time.
+    @State private var dayFilter: Int?
+    /// nil shows every entry, parsed or not.
+    @State private var categoryFilter: ParserCategory?
     @State private var selectedHistoryID: UInt64?
     @State private var focusedPane: HistoryFocusPane = .original
     @State private var selectedResultIndex = 0
@@ -21,6 +27,7 @@ struct ClipboardPopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            filterBar
             if model.isPaused {
                 pausedBanner
             }
@@ -55,6 +62,15 @@ struct ClipboardPopoverView: View {
         .onChange(of: searchText) {
             reconcileHistorySelection()
         }
+        .onChange(of: kindFilter) {
+            reconcileHistorySelection()
+        }
+        .onChange(of: dayFilter) {
+            reconcileHistorySelection()
+        }
+        .onChange(of: categoryFilter) {
+            reconcileHistorySelection()
+        }
         .preferredColorScheme(preferences.theme.colorScheme)
     }
 
@@ -82,6 +98,11 @@ struct ClipboardPopoverView: View {
             }
             .padding(.leading, 6)
             .frame(height: 32)
+
+            filterPicker(.contentKind, selection: $kindFilter, options: Self.kindOptions, shortcut: "⇥ / ⇧⇥") { kind in
+                Text(preferences.text(kind?.title ?? .all))
+            }
+            .fixedSize()
 
             if let version = model.availableUpdateVersion {
                 Button {
@@ -111,6 +132,57 @@ struct ClipboardPopoverView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 56)
+    }
+
+    private static let kindOptions: [HistoryContentKind?] = [nil] + HistoryContentKind.allCases.map(Optional.some)
+    private static let dayOptions: [Int?] = [nil, 1, 7, 30]
+    /// Settings groups parsers the same way.
+    private static let categoryOptions: [ParserCategory?] = [nil] + ParserCategory.allCases.map(Optional.some)
+
+    /// The type filter sits in the header, which leaves the parser categories room to spread out.
+    private var filterBar: some View {
+        HStack(spacing: 18) {
+            filterPicker(.timeRange, selection: $dayFilter, options: Self.dayOptions, shortcut: "⌘T / ⌘⇧T") { days in
+                switch days {
+                case nil: Text(preferences.text(.all))
+                case 1?: Text(preferences.text(.today))
+                case let days?: Text(String(format: preferences.text(.lastDays), days))
+                }
+            }
+            .fixedSize()
+            // The same icons mark each history row.
+            filterPicker(.parserCategory, selection: $categoryFilter, options: Self.categoryOptions, shortcut: "⌘P / ⌘⇧P") { category in
+                if let category {
+                    Image(systemName: category.symbolName)
+                        .accessibilityLabel(preferences.text(category.title))
+                } else {
+                    Text(preferences.text(.all))
+                }
+            }
+            // Segmented controls keep their natural width, so line it up with the header's right edge.
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 34)
+    }
+
+    /// The shortcut steps through the segments; like the other controls, only the tooltip names it.
+    private func filterPicker<Value: Hashable, Segment: View>(
+        _ title: TextKey,
+        selection: Binding<Value>,
+        options: [Value],
+        shortcut: String,
+        @ViewBuilder segment: @escaping (Value) -> Segment
+    ) -> some View {
+        Picker(preferences.text(title), selection: selection) {
+            ForEach(options, id: \.self) { option in
+                segment(option).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .help("\(preferences.text(title)) \(shortcut)")
     }
 
     private var monitoringButton: some View {
@@ -661,14 +733,7 @@ struct ClipboardPopoverView: View {
         if let parserName = entry.results.first?.parserName {
             return model.category(forParser: parserName).symbolName
         }
-        switch entry.contentKind ?? .text {
-        case .text:
-            return "text.alignleft"
-        case .image:
-            return "photo"
-        case .file:
-            return "doc"
-        }
+        return (entry.contentKind ?? .text).symbolName
     }
 
     private func rowTitle(_ entry: HistoryEntry) -> String {
@@ -748,8 +813,16 @@ struct ClipboardPopoverView: View {
 
     private var filteredHistory: [HistoryEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return model.history }
-        return model.history.filter { $0.matchesHistoryQuery(query) }
+        let calendar = Calendar.current
+        // Whole days, so the cutoff falls on one of the list's day headers.
+        let since = dayFilter.flatMap { calendar.date(byAdding: .day, value: 1 - $0, to: calendar.startOfDay(for: Date())) }
+        return model.history.filter { entry in
+            // Entries from before content kinds were recorded are text.
+            (kindFilter == nil || (entry.contentKind ?? .text) == kindFilter)
+                && (since.map { entry.timestamp >= $0 } ?? true)
+                && (categoryFilter == nil || entry.results.contains { model.category(forParser: $0.parserName) == categoryFilter })
+                && (query.isEmpty || entry.matchesHistoryQuery(query))
+        }
     }
 
     private var selectedHistoryEntry: HistoryEntry? {
@@ -836,6 +909,12 @@ struct ClipboardPopoverView: View {
         selectedResultIndex = 0
     }
 
+    /// Wraps around at either end.
+    private func step<Value: Equatable>(_ value: Value, through options: [Value], by offset: Int) -> Value {
+        let index = options.firstIndex(of: value) ?? 0
+        return options[(index + offset + options.count) % options.count]
+    }
+
     private func handleHistoryKeyAction(_ action: HistoryKeyAction) {
         switch action {
         case .moveUp:
@@ -855,6 +934,12 @@ struct ClipboardPopoverView: View {
         case .focusParsed:
             focusedPane = .parsed
             clampSelectedResultIndex()
+        case .moveKind(let offset):
+            kindFilter = step(kindFilter, through: Self.kindOptions, by: offset)
+        case .moveDays(let offset):
+            dayFilter = step(dayFilter, through: Self.dayOptions, by: offset)
+        case .moveCategory(let offset):
+            categoryFilter = step(categoryFilter, through: Self.categoryOptions, by: offset)
         case .copy:
             if let entry = selectedHistoryEntry, let payload = focusedContentPayload {
                 copyPayload(payload, entry: entry)
@@ -938,6 +1023,8 @@ struct HistorySearchField: NSViewRepresentable {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 17)
+        // Keep one line: a wrapping field hides all but the last line of a long query in the header's height.
+        field.lineBreakMode = .byTruncatingTail
         focus(field)
         return field
     }
@@ -987,6 +1074,12 @@ enum HistoryKeyAction {
     case moveDown
     case focusOriginal
     case focusParsed
+    /// Tab and ⇧Tab: step the type filter by this many segments, wrapping around.
+    case moveKind(Int)
+    /// ⌘T and ⌘⇧T: the same for the time filter.
+    case moveDays(Int)
+    /// ⌘P and ⌘⇧P: the same for the parser category filter.
+    case moveCategory(Int)
     case copy
     case paste
     /// ⌘1 to ⌘9: paste the original of that row, counting from zero.
@@ -1064,6 +1157,7 @@ final class HistoryKeyboardCaptureNSView: NSView {
     @discardableResult
     private func handleKeyDown(_ event: NSEvent) -> Bool {
         let command = event.modifierFlags.contains(.command)
+        let step = event.modifierFlags.contains(.shift) ? -1 : 1
         if command, let digit = Self.digitKeyCodes[event.keyCode] {
             onAction?(.pasteEntry(digit - 1))
             return true
@@ -1079,12 +1173,23 @@ final class HistoryKeyboardCaptureNSView: NSView {
             onAction?(.focusOriginal)
         case 124:
             onAction?(.focusParsed)
+        case 48:
+            onAction?(.moveKind(step))
         case 126:
             onAction?(.moveUp)
         case 125:
             onAction?(.moveDown)
         default:
-            return false
+            guard command else { return false }
+            // Letters by character rather than key code, so they follow the keyboard layout.
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "t":
+                onAction?(.moveDays(step))
+            case "p":
+                onAction?(.moveCategory(step))
+            default:
+                return false
+            }
         }
         return true
     }

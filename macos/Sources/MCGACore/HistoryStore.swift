@@ -41,7 +41,7 @@ public struct HistoryEntry: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-public enum HistoryContentKind: String, Codable, Equatable, Sendable {
+public enum HistoryContentKind: String, CaseIterable, Codable, Equatable, Sendable {
     case text
     case image
     case file
