@@ -9,8 +9,6 @@ struct ClipboardPopoverView: View {
     let checkForUpdates: () -> Void
     let close: () -> Void
     let paste: (ClipboardPayload) -> Void
-    /// Opens an image in the viewer window; the URL is the file "Open in Preview" hands over.
-    let showImage: (NSImage, URL) -> Void
     @State private var searchText = ""
     /// nil shows every kind.
     @State private var kindFilter: HistoryContentKind?
@@ -93,13 +91,13 @@ struct ClipboardPopoverView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.mutedText)
-                    .help(preferences.text(.close))
+                    .panelHelp(preferences.text(.close))
                 }
             }
             .padding(.leading, 6)
             .frame(height: 32)
 
-            filterPicker(.contentKind, selection: $kindFilter, options: Self.kindOptions, shortcut: "⇥ / ⇧⇥") { kind in
+            filterPicker(.contentKind, selection: $kindFilter, options: Self.kindOptions, keys: ["⇥"]) { kind in
                 Text(preferences.text(kind?.title ?? .all))
             }
             .fixedSize()
@@ -128,7 +126,7 @@ struct ClipboardPopoverView: View {
             }
             .buttonStyle(InteractiveIconButtonStyle())
             .keyboardShortcut(",", modifiers: .command)
-            .help(preferences.text(.openSettings))
+            .panelHelp(preferences.text(.openSettings))
         }
         .padding(.horizontal, 12)
         .frame(height: 56)
@@ -142,7 +140,7 @@ struct ClipboardPopoverView: View {
     /// The type filter sits in the header, which leaves the parser categories room to spread out.
     private var filterBar: some View {
         HStack(spacing: 18) {
-            filterPicker(.timeRange, selection: $dayFilter, options: Self.dayOptions, shortcut: "⌘T / ⌘⇧T") { days in
+            filterPicker(.timeRange, selection: $dayFilter, options: Self.dayOptions, keys: ["⌘", "T"]) { days in
                 switch days {
                 case nil: Text(preferences.text(.all))
                 case 1?: Text(preferences.text(.today))
@@ -151,7 +149,7 @@ struct ClipboardPopoverView: View {
             }
             .fixedSize()
             // The same icons mark each history row.
-            filterPicker(.parserCategory, selection: $categoryFilter, options: Self.categoryOptions, shortcut: "⌘P / ⌘⇧P") { category in
+            filterPicker(.parserCategory, selection: $categoryFilter, options: Self.categoryOptions, keys: ["⌘", "P"]) { category in
                 if let category {
                     Image(systemName: category.symbolName)
                         .accessibilityLabel(preferences.text(category.title))
@@ -166,23 +164,25 @@ struct ClipboardPopoverView: View {
         .frame(height: 34)
     }
 
-    /// The shortcut steps through the segments; like the other controls, only the tooltip names it.
+    /// The keys after the picker step through its segments, and back with ⇧.
     private func filterPicker<Value: Hashable, Segment: View>(
         _ title: TextKey,
         selection: Binding<Value>,
         options: [Value],
-        shortcut: String,
+        keys: [String],
         @ViewBuilder segment: @escaping (Value) -> Segment
     ) -> some View {
-        Picker(preferences.text(title), selection: selection) {
-            ForEach(options, id: \.self) { option in
-                segment(option).tag(option)
+        HStack(spacing: 6) {
+            Picker(preferences.text(title), selection: selection) {
+                ForEach(options, id: \.self) { option in
+                    segment(option).tag(option)
+                }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            keyHint(keys)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
-        .help("\(preferences.text(title)) \(shortcut)")
     }
 
     private var monitoringButton: some View {
@@ -214,7 +214,7 @@ struct ClipboardPopoverView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(preferences.text(model.isPaused ? .resume : .pause))
+        .panelHelp(preferences.text(model.isPaused ? .resume : .pause))
     }
 
     private var pausedBanner: some View {
@@ -294,7 +294,7 @@ struct ClipboardPopoverView: View {
                         Image(systemName: "trash")
                     }
                     .buttonStyle(InteractiveIconButtonStyle())
-                    .help(preferences.text(.clearHistory))
+                    .panelHelp(preferences.text(.clearHistory))
                     .disabled(clearable == 0)
                 }
             }
@@ -446,21 +446,21 @@ struct ClipboardPopoverView: View {
                     Image(systemName: entry.isPinned ? "pin.slash" : "pin")
                 }
                 .buttonStyle(InteractiveIconButtonStyle())
-                .help(preferences.text(entry.isPinned ? .unpin : .pin))
+                .panelHelp(preferences.text(entry.isPinned ? .unpin : .pin))
                 Button {
                     delete(entry)
                 } label: {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(InteractiveIconButtonStyle())
-                .help(preferences.text(.deleteHelp))
+                .panelHelp(preferences.text(.deleteHelp))
                 Button {
                     copyPayload(originalPayload(entry), entry: entry)
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
                 .buttonStyle(InteractiveIconButtonStyle())
-                .help(preferences.text(.copyOriginal))
+                .panelHelp(preferences.text(.copyOriginal))
             }
             .foregroundStyle(Color.mutedText)
 
@@ -513,17 +513,6 @@ struct ClipboardPopoverView: View {
                         .scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: 320)
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            // The preview is at most 900 pixels; show the copied file or the kept image.
-                            if let full = attachment.filePath ?? attachment.originalAssetPath,
-                               let original = NSImage(contentsOfFile: full) {
-                                showImage(original, URL(fileURLWithPath: full))
-                            } else {
-                                showImage(image, URL(fileURLWithPath: path))
-                            }
-                        }
-                        .help(preferences.text(.clickToEnlarge))
                 } else {
                     Text(preferences.text(.previewUnavailable))
                         .font(.system(size: 12.5))
@@ -586,7 +575,7 @@ struct ClipboardPopoverView: View {
                     Image(systemName: "doc.on.doc")
                 }
                 .buttonStyle(InteractiveIconButtonStyle())
-                .help(preferences.text(.copyResult))
+                .panelHelp(preferences.text(.copyResult))
             }
             ResultTextView(text: result.parsed, showsFields: showsFields, headlineSize: isPrimary ? 17 : 13.5)
             if result.parserName == "Video Download" {
@@ -671,16 +660,18 @@ struct ClipboardPopoverView: View {
         .disabled(selectedHistoryEntry == nil)
     }
 
-    private func keyHint(_ keys: [String], _ label: String) -> some View {
+    private func keyHint(_ keys: [String], _ label: String? = nil) -> some View {
         HStack(spacing: 4) {
             ForEach(keys, id: \.self) { key in
                 KeyCap(key: key)
             }
-            Text(label)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Color.mutedText)
-                .lineLimit(1)
-                .padding(.leading, 2)
+            if let label {
+                Text(label)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.mutedText)
+                    .lineLimit(1)
+                    .padding(.leading, 2)
+            }
         }
         .fixedSize()
     }
@@ -1156,6 +1147,10 @@ final class HistoryKeyboardCaptureNSView: NSView {
 
     @discardableResult
     private func handleKeyDown(_ event: NSEvent) -> Bool {
+        // While an input method composes (pinyin and the like), every key belongs to it, Return and Esc included.
+        if (window?.firstResponder as? NSTextInputClient)?.hasMarkedText() == true {
+            return false
+        }
         let command = event.modifierFlags.contains(.command)
         let step = event.modifierFlags.contains(.shift) ? -1 : 1
         if command, let digit = Self.digitKeyCodes[event.keyCode] {

@@ -120,6 +120,26 @@ struct InteractiveIconButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// `.help` for the non-activating panels (history, popup). There SwiftUI's own tooltip stays up
+    /// after the pointer leaves and keeps the next control from showing one; an AppKit view tooltip behaves.
+    func panelHelp(_ text: String) -> some View {
+        background(PanelToolTip(text: text)).accessibilityHint(text)
+    }
+}
+
+private struct PanelToolTip: NSViewRepresentable {
+    let text: String
+
+    func makeNSView(context: Context) -> NSView { PassThroughView() }
+    func updateNSView(_ view: NSView, context: Context) { view.toolTip = text }
+
+    /// Only carries the tooltip; clicks go to the control in front.
+    final class PassThroughView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
 struct GlyphBadge: View {
     let symbol: String
     var size: CGFloat = 26

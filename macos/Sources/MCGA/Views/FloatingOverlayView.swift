@@ -116,6 +116,8 @@ final class FloatingOverlayPresenter {
         ))
         panel.setContentSize(NSSize(width: Self.width, height: fittingHeight(of: hostingView, on: screen)))
         panel.becomesKeyOnlyIfNeeded = true
+        // The app stays inactive, so the buttons' tooltips need the window to allow them.
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.level = .floating
         panel.isReleasedWhenClosed = false
         panel.hasShadow = true
@@ -278,7 +280,7 @@ struct FloatingOverlayView: View {
                 Image(systemName: "clock.arrow.circlepath")
             }
             .buttonStyle(InteractiveIconButtonStyle())
-            .help(preferences.text(.openInHistory))
+            .panelHelp(preferences.text(.openInHistory))
 
             Button {
                 if let first = results.first {
@@ -288,14 +290,14 @@ struct FloatingOverlayView: View {
                 Image(systemName: "doc.on.doc")
             }
             .buttonStyle(InteractiveIconButtonStyle())
-            .help(preferences.text(.copyFirstResult))
+            .panelHelp(preferences.text(.copyFirstResult))
 
             Button(action: close) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
             }
             .buttonStyle(InteractiveIconButtonStyle())
-            .help(preferences.text(.close))
+            .panelHelp(preferences.text(.close))
             .accessibilityLabel(preferences.text(.close))
         }
     }
