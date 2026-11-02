@@ -1,20 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using MCGA.MCGACore;
 
 namespace MCGA
 {
     public partial class App : System.Windows.Application
     {
+        public static string? StartupArgument { get; set; }
+
         public AppPreferences Preferences { get; private set; } = null!;
         public ClipboardModel Model { get; private set; } = null!;
+        public VideoDownloadManager VideoDownloads { get; } = new VideoDownloadManager();
+        public WindowsUpdateService Updates { get; } = new WindowsUpdateService();
 
         private TrayIconView? _trayIconView;
         private ClipboardPopoverWindow? _popoverWindow;
         private SettingsWindow? _settingsWindow;
+        private VideoDownloadProgressWindow? _videoDownloadWindow;
         private readonly List<FloatingOverlayWindow> _activeOverlays = new List<FloatingOverlayWindow>();
+        private GlobalHotkeyManager? _globalHotkey;
+        private bool _repositioningOverlays;
 
         public App()
         {
@@ -53,6 +62,7 @@ namespace MCGA
 
                 Preferences = new AppPreferences();
                 AppLogger.Info("Preferences loaded");
+                HistoryStore.Shared.RetentionDays = Preferences.HistoryRetentionDays;
 
                 Model = new ClipboardModel(Preferences);
                 AppLogger.Info("Clipboard model created");
@@ -67,7 +77,30 @@ namespace MCGA
                 };
 
                 Model.Start();
+                VideoDownloads.StateChanged += UpdateVideoDownloadWindow;
+                Updates.UpdateAvailableFound += version => _trayIconView?.ShowUpdateAvailable(version);
+                _globalHotkey = new GlobalHotkeyManager(ShowPopover);
+                UpdateGlobalHotkey();
                 AppLogger.Info($"Application startup completed. LogPath={AppLogger.LogPath}");
+                _ = Updates.CheckIfDueAsync(Preferences);
+
+                if (StartupArgument == "--show-history")
+                {
+                    var timer = new DispatcherTimer(DispatcherPriority.Background)
+                    {
+                        Interval = TimeSpan.FromMilliseconds(800)
+                    };
+                    timer.Tick += (_, _) =>
+                    {
+                        timer.Stop();
+                        ShowPopover();
+                    };
+                    timer.Start();
+                }
+                else if (StartupArgument == "--settings")
+                {
+                    Dispatcher.BeginInvoke(new Action(ShowSettings));
+                }
             }
             catch (Exception ex)
             {
@@ -88,9 +121,17 @@ namespace MCGA
             }
             else
             {
-                PositionWindowNearMouse(_popoverWindow, 460, 560);
+                Model.CapturePasteTarget();
+                var workArea = SystemParameters.WorkArea;
+                double width = Math.Min(1000, workArea.Width - 16);
+                double height = Math.Min(680, workArea.Height - 16);
+                _popoverWindow.Width = width;
+                _popoverWindow.Height = height;
+                _popoverWindow.Left = workArea.Right - width - 16;
+                _popoverWindow.Top = workArea.Bottom - height - 16;
                 _popoverWindow.Show();
                 _popoverWindow.Activate();
+                _popoverWindow.FocusSearch();
             }
         }
 
@@ -109,6 +150,7 @@ namespace MCGA
         public void ShowSettings()
         {
             AppLogger.Info("ShowSettings requested");
+            Model.ReloadParsersIfConfigChanged();
 
             if (_settingsWindow != null)
             {
@@ -136,8 +178,17 @@ namespace MCGA
             _settingsWindow?.CloseForExit();
         }
 
+        public async void CheckForUpdates()
+        {
+            ShowSettings();
+            await Updates.CheckAsync(Preferences, manual: true);
+        }
+
         public void NotifyPreferenceChanged()
         {
+            HistoryStore.Shared.RetentionDays = Preferences.HistoryRetentionDays;
+            Model.RefreshHistory();
+            UpdateGlobalHotkey();
             _popoverWindow?.UpdateThemeAndLanguage();
             _settingsWindow?.UpdateThemeAndLanguage();
             foreach (var overlay in _activeOverlays)
@@ -150,9 +201,15 @@ namespace MCGA
         {
             Dispatcher.Invoke(() =>
             {
+                if (!Preferences.OverlayEnabled) return;
+                results = results
+                    .Where(result => Preferences.IsParserOverlayEnabled(result.ParserName))
+                    .ToList();
+                if (results.Count == 0) return;
+
                 AppLogger.Info($"Showing floating overlay. ActiveOverlayCount={_activeOverlays.Count}, ResultCount={results.Count}");
 
-                while (_activeOverlays.Count >= 2)
+                while (_activeOverlays.Count >= 4)
                 {
                     var oldest = _activeOverlays[0];
                     _activeOverlays.RemoveAt(0);
@@ -160,12 +217,47 @@ namespace MCGA
                 }
 
                 var overlay = new FloatingOverlayWindow(content, results, Preferences);
+                overlay.SizeChanged += (_, _) => RepositionOverlays();
                 _activeOverlays.Add(overlay);
-
-                UpdateOverlayPositions();
 
                 overlay.Show();
                 overlay.StartTimer();
+                RepositionOverlays();
+            });
+        }
+
+        private void UpdateGlobalHotkey()
+        {
+            _globalHotkey?.Update(Preferences.HistoryShortcutEnabled, Preferences.HistoryShortcut);
+        }
+
+        private void UpdateVideoDownloadWindow()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (VideoDownloads.Phase == null)
+                {
+                    if (_videoDownloadWindow != null)
+                    {
+                        var window = _videoDownloadWindow;
+                        _videoDownloadWindow = null;
+                        window.Close();
+                    }
+                    RepositionOverlays();
+                    return;
+                }
+
+                if (_videoDownloadWindow == null)
+                {
+                    _videoDownloadWindow = new VideoDownloadProgressWindow(VideoDownloads, Preferences);
+                    _videoDownloadWindow.Closed += (_, _) => _videoDownloadWindow = null;
+                }
+                _videoDownloadWindow.UpdateAll();
+                if (!_videoDownloadWindow.IsVisible)
+                {
+                    _videoDownloadWindow.Show();
+                }
+                RepositionOverlays();
             });
         }
 
@@ -178,99 +270,76 @@ namespace MCGA
                 if (_activeOverlays.Remove(window))
                 {
                     window.Close();
-                    UpdateOverlayPositions();
+                    RepositionOverlays();
                 }
             });
         }
 
-        private void UpdateOverlayPositions()
+        public void RepositionOverlays()
         {
-            var workArea = SystemParameters.WorkArea;
-            double width = 420;
-            double height = 300;
-            double gap = 12;
-            double marginRight = 16;
-            double marginBottom = 16;
-
-            for (int i = 0; i < _activeOverlays.Count; i++)
+            if (_repositioningOverlays) return;
+            if (!Dispatcher.CheckAccess())
             {
-                var overlay = _activeOverlays[i];
-                double x = workArea.Right - width - marginRight;
-                double y = workArea.Bottom - (height + gap) * (i + 1) - marginBottom + gap;
-
-                overlay.Left = x;
-                overlay.Top = y;
-                overlay.Width = width;
-                overlay.Height = height;
+                Dispatcher.BeginInvoke(new Action(RepositionOverlays));
+                return;
             }
-        }
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-        private static extern bool GetCursorPos(out Win32Point lppoint);
+            var workArea = SystemParameters.WorkArea;
+            double width = Math.Min(520, workArea.Width - 32);
+            double x = workArea.Right - width - 16;
+            double y = workArea.Top + 16;
+            const double gap = 12;
 
-        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-        private struct Win32Point
-        {
-            public int X;
-            public int Y;
-        }
+            if (_videoDownloadWindow?.IsVisible == true)
+            {
+                _videoDownloadWindow.Width = width;
+                _videoDownloadWindow.Left = x;
+                _videoDownloadWindow.Top = y;
+                y += Math.Max(_videoDownloadWindow.ActualHeight, 100) + gap;
+            }
 
-        private (double ScaleX, double ScaleY) GetDpiScale()
-        {
+            double availableHeight = workArea.Bottom - y - 16 - gap * Math.Max(0, _activeOverlays.Count - 1);
+            double heightPerOverlay = _activeOverlays.Count == 0
+                ? 0
+                : availableHeight / _activeOverlays.Count;
+            while (_activeOverlays.Count > 1 && heightPerOverlay < 180)
+            {
+                var oldest = _activeOverlays[0];
+                _activeOverlays.RemoveAt(0);
+                oldest.Close();
+                availableHeight = workArea.Bottom - y - 16 - gap * Math.Max(0, _activeOverlays.Count - 1);
+                heightPerOverlay = availableHeight / _activeOverlays.Count;
+            }
+
+            _repositioningOverlays = true;
             try
             {
-                using (var source = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters()))
+                // The newest overlay is last in the list and belongs at the top.
+                for (int i = _activeOverlays.Count - 1; i >= 0; i--)
                 {
-                    if (source.CompositionTarget != null)
-                    {
-                        return (source.CompositionTarget.TransformToDevice.M11,
-                                source.CompositionTarget.TransformToDevice.M22);
-                    }
+                    var overlay = _activeOverlays[i];
+                    overlay.SetMaximumHeight(heightPerOverlay);
+                    overlay.UpdateLayout();
+                    overlay.Width = width;
+                    overlay.Left = x;
+                    overlay.Top = y;
+                    double height = overlay.ActualHeight > 0 ? overlay.ActualHeight : 120;
+                    y += height + gap;
                 }
             }
-            catch
+            finally
             {
-                // Fallback
+                _repositioningOverlays = false;
             }
-            return (1.0, 1.0);
-        }
-
-        private void PositionWindowNearMouse(Window window, double width, double height)
-        {
-            window.Width = width;
-            window.Height = height;
-
-            GetCursorPos(out var mouse);
-            var dpi = GetDpiScale();
-            var workArea = SystemParameters.WorkArea;
-
-            // Simple positioning: place window relative to cursor coordinates in DIPs
-            double logicalMouseX = mouse.X / dpi.ScaleX;
-            double logicalMouseY = mouse.Y / dpi.ScaleY;
-
-            double x = logicalMouseX - width / 2;
-            double y = logicalMouseY - height - 12; // place above mouse by default (for bottom-placed taskbars)
-
-            // Clamp to screen working area to avoid offscreen positioning
-            if (x < workArea.Left) x = workArea.Left + 8;
-            if (x + width > workArea.Right) x = workArea.Right - width - 8;
-            if (y < workArea.Top) y = workArea.Top + 8;
-            if (y + height > workArea.Bottom)
-            {
-                // If it goes below working area (e.g. top taskbar), place below mouse
-                y = logicalMouseY + 12;
-            }
-
-            window.Left = x;
-            window.Top = y;
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
             AppLogger.Info($"OnExit started. ApplicationExitCode={e.ApplicationExitCode}");
+            VideoDownloads.Cancel();
             CloseSettings();
             _trayIconView?.Dispose();
+            _globalHotkey?.Dispose();
             AppLogger.Info("Tray icon disposed");
             base.OnExit(e);
             AppLogger.Info("OnExit completed");

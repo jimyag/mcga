@@ -36,7 +36,8 @@ namespace MCGA.MCGACore
                 config.Name,
                 config.Description?.Zh ?? "执行本地命令解析剪切板内容。",
                 config.Description?.En ?? "Runs a local command to parse clipboard content.",
-                examplesList
+                examplesList,
+                ParserCategory.Custom
             );
         }
 

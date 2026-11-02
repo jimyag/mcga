@@ -86,6 +86,9 @@ jobs:
           dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -p:Version="${GITHUB_REF_NAME#v}" -o ../macos/.build/windows
         working-directory: windows
 
+      - name: Write Windows checksum
+        run: shasum -a 256 .build/windows/MCGA.exe | awk '{print $1}' > .build/windows/MCGA.exe.sha256
+
       - name: Create Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,5 +98,6 @@ jobs:
             .build/MCGA.zip \
             .build/appcast.xml \
             .build/windows/MCGA.exe \
+            .build/windows/MCGA.exe.sha256 \
             --title "Release ${{ github.ref_name }}" \
             --generate-notes

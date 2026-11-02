@@ -28,9 +28,12 @@ namespace MCGA
             {
                 _icon = LoadTrayIcon();
                 _contextMenu = new Forms.ContextMenuStrip();
-                _contextMenu.Items.Add("Settings", null, (_, _) => ShowSettings());
+                var preferences = ((App)Application.Current).Preferences;
+                _contextMenu.Items.Add(preferences.Text(TextKey.History), null, (_, _) => ShowHistory());
+                _contextMenu.Items.Add(preferences.Text(TextKey.Settings), null, (_, _) => ShowSettings());
+                _contextMenu.Items.Add(preferences.Text(TextKey.CheckForUpdates), null, (_, _) => CheckForUpdates());
                 _contextMenu.Items.Add(new Forms.ToolStripSeparator());
-                _contextMenu.Items.Add("Quit", null, (_, _) => Shutdown());
+                _contextMenu.Items.Add(preferences.Text(TextKey.Quit), null, (_, _) => Shutdown());
 
                 TrayIcon = new Forms.NotifyIcon
                 {
@@ -40,6 +43,7 @@ namespace MCGA
                     Visible = true
                 };
                 TrayIcon.MouseUp += OnTrayIconMouseUp;
+                TrayIcon.BalloonTipClicked += (_, _) => ShowSettings();
                 AppLogger.Info("WinForms NotifyIcon created and made visible");
             }
             catch (Exception ex)
@@ -75,6 +79,25 @@ namespace MCGA
         {
             AppLogger.Info("Tray settings clicked");
             ((App)Application.Current).ShowSettings();
+        }
+
+        private void ShowHistory()
+        {
+            AppLogger.Info("Tray history clicked");
+            ((App)Application.Current).ShowPopover();
+        }
+
+        private void CheckForUpdates()
+        {
+            ((App)Application.Current).CheckForUpdates();
+        }
+
+        public void ShowUpdateAvailable(string version)
+        {
+            var preferences = ((App)Application.Current).Preferences;
+            TrayIcon.BalloonTipTitle = "MCGA";
+            TrayIcon.BalloonTipText = preferences.Format(TextKey.UpdateAvailable, version);
+            TrayIcon.ShowBalloonTip(5000);
         }
 
         private void Shutdown()

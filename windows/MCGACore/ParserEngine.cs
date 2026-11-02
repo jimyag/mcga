@@ -7,6 +7,7 @@ namespace MCGA.MCGACore
     public class ParserEngine
     {
         private readonly List<IContentParser> _parsers;
+        private readonly Dictionary<string, ParserCategory> _categories;
 
         public ParserEngine()
         {
@@ -25,6 +26,11 @@ namespace MCGA.MCGACore
 
             _parsers.AddRange(new IContentParser[]
             {
+                new VideoDownloadParser(),
+                new JWTParser(),
+                new PEMCertificateParser(),
+                new SSHPublicKeyParser(),
+                new MACAddressParser(),
                 new CIDRParser(),
                 new UUIDParser(),
                 new ObjectIDParser(),
@@ -34,6 +40,8 @@ namespace MCGA.MCGACore
                 new TimestampParser(),
                 new HTTPStatusParser(),
                 new NumberBaseParser(),
+                new DataSizeParser(),
+                new DataRateParser(),
                 new CronParser(),
                 new URLParser(),
                 new JSONParser(),
@@ -42,14 +50,28 @@ namespace MCGA.MCGACore
                 new TOMLParser(),
                 new YAMLParser(),
                 new HTMLEntityParser(),
+                new UnicodeEscapeParser(),
                 new Base64Parser(),
                 new DNSParser()
             });
+
+            _categories = ParserInfos.ToDictionary(info => info.Name, info => info.Category, StringComparer.OrdinalIgnoreCase);
+            _categories["IPv4"] = ParserCategory.Network;
         }
 
         public List<string> ParserNames => _parsers.Select(p => p.Name).ToList();
 
         public List<ParserInfo> ParserInfos => _parsers.Select(p => p.Info ?? ParserCatalog.GetInfo(p.Name)).ToList();
+
+        public ParserCategory CategoryFor(string parserName)
+        {
+            return _categories.TryGetValue(parserName, out var category) ? category : ParserCategory.Text;
+        }
+
+        public string ContentFor(string parserName, string parsed, string? details)
+        {
+            return CategoryFor(parserName).Content(parsed, details);
+        }
 
         public ParseResult? Parse(string content, string previousContent = "", HashSet<string>? enabledParserNames = null)
         {
@@ -95,14 +117,21 @@ namespace MCGA.MCGACore
         {
             if (Table.TryGetValue(name, out var info))
             {
+                info.Category = GetCategory(name);
                 return info;
             }
             return new ParserInfo(
                 name,
                 $"解析剪切板中的 {name} 内容。",
                 $"Parses {name} content from the clipboard.",
-                new List<ParserExample>()
+                new List<ParserExample>(),
+                GetCategory(name)
             );
+        }
+
+        public static ParserCategory GetCategory(string name)
+        {
+            return Categories.TryGetValue(name, out var category) ? category : ParserCategory.Text;
         }
 
         private static ParserExample Ex(string input, string zh, string en)
@@ -138,6 +167,53 @@ namespace MCGA.MCGACore
             { "HTML Entity", new ParserInfo("HTML Entity", "解码 HTML entities，包括命名实体、十进制和十六进制数字实体。", "Decodes named, decimal, and hexadecimal HTML entities.", new List<ParserExample> { Ex("hello &amp; world", "输出 hello & world。", "Outputs hello & world.") }) },
             { "Base64", new ParserInfo("Base64", "识别并解码可打印 UTF-8 Base64 文本。", "Recognizes and decodes printable UTF-8 Base64 text.", new List<ParserExample> { Ex("aGVsbG8gd29ybGQ=", "输出 hello world。", "Outputs hello world.") }) },
             { "DNS", new ParserInfo("DNS", "识别域名并通过 DoH 查询 A、AAAA、CNAME 记录。", "Recognizes domains and queries A, AAAA, and CNAME records via DoH.", new List<ParserExample> { Ex("example.com", "输出 A/AAAA/CNAME 查询结果。", "Outputs A/AAAA/CNAME lookup results.") }) }
+            ,
+            { "Video Download", new ParserInfo("Video Download", "识别视频链接并展示平台、画质和保存目录。", "Recognizes video links and shows the platform, quality, and destination.", new List<ParserExample> { Ex("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "识别视频平台并准备下载。", "Recognizes the platform and prepares a download.") }) },
+            { "JWT", new ParserInfo("JWT", "本地解码 JWT 的 Header、Payload 和时间声明，不验证签名。", "Locally decodes JWT headers, payloads, and time claims without verifying signatures.", new List<ParserExample> { Ex("eyJhbGciOiJub25lIn0.eyJzdWIiOiJkZW1vIn0.", "输出 Header 和 Payload。", "Shows the header and payload.") }) },
+            { "PEM Certificate", new ParserInfo("PEM Certificate", "本地解析 PEM X.509 证书的主体、签发者、有效期、备用名称和 SHA-256 指纹。", "Parses PEM X.509 certificate subject, issuer, validity, SANs, and SHA-256 fingerprints locally.", new List<ParserExample>()) },
+            { "SSH Public Key", new ParserInfo("SSH Public Key", "解析 OpenSSH 公钥的类型、位数、SHA256 指纹和注释。", "Parses OpenSSH key type, bits, SHA256 fingerprint, and comment.", new List<ParserExample>()) },
+            { "MAC Address", new ParserInfo("MAC Address", "识别 MAC 地址并输出标准形式、类型和管理方式。", "Normalizes a MAC address and shows its type and administration.", new List<ParserExample> { Ex("02:11:22:33:44:55", "输出标准地址、单播和本地管理属性。", "Shows the normalized address, unicast, and local administration.") }) },
+            { "Data Size", new ParserInfo("Data Size", "换算 bit/Byte 以及十进制和二进制容量单位。", "Converts bits, bytes, decimal and binary size units.", new List<ParserExample> { Ex("8 Mb", "输出容量换算结果。", "Shows the converted sizes.") }) },
+            { "Data Rate", new ParserInfo("Data Rate", "换算 Mbps、MB/s、MiB/s 等带宽和传输速率。", "Converts bandwidth and transfer rates such as Mbps, MB/s, and MiB/s.", new List<ParserExample> { Ex("100 Mbps", "输出传输速率换算结果。", "Shows the converted transfer rates.") }) },
+            { "Unicode Escape", new ParserInfo("Unicode Escape", "解码 \\\\uXXXX 和 \\\\u{XXXXXX} 转义。", "Decodes \\\\uXXXX and \\\\u{XXXXXX} escapes.", new List<ParserExample> { Ex("\\u4f60\\u597d", "输出你好。", "Outputs 你好.") }) }
+        };
+
+        private static readonly Dictionary<string, ParserCategory> Categories = new Dictionary<string, ParserCategory>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["UUID Generator"] = ParserCategory.Generator,
+            ["Timestamp Generator"] = ParserCategory.Generator,
+            ["Time Generator"] = ParserCategory.Generator,
+            ["ObjectID Generator"] = ParserCategory.Generator,
+            ["Base64 Encode"] = ParserCategory.Generator,
+            ["Base64 Decode"] = ParserCategory.Generator,
+            ["Password Generator"] = ParserCategory.Generator,
+            ["Video Download"] = ParserCategory.Network,
+            ["JWT"] = ParserCategory.Identifier,
+            ["PEM Certificate"] = ParserCategory.Identifier,
+            ["SSH Public Key"] = ParserCategory.Identifier,
+            ["MAC Address"] = ParserCategory.Network,
+            ["UUID"] = ParserCategory.Identifier,
+            ["ObjectID"] = ParserCategory.Identifier,
+            ["Hash"] = ParserCategory.Identifier,
+            ["Number Base"] = ParserCategory.Identifier,
+            ["HTTP Status"] = ParserCategory.Identifier,
+            ["Data Size"] = ParserCategory.Identifier,
+            ["Data Rate"] = ParserCategory.Identifier,
+            ["CIDR"] = ParserCategory.Network,
+            ["IPv6"] = ParserCategory.Network,
+            ["IP"] = ParserCategory.Network,
+            ["DNS"] = ParserCategory.Network,
+            ["URL"] = ParserCategory.Network,
+            ["Timestamp"] = ParserCategory.Time,
+            ["Cron"] = ParserCategory.Time,
+            ["JSON"] = ParserCategory.DataFormat,
+            ["JSON5"] = ParserCategory.DataFormat,
+            ["XML"] = ParserCategory.DataFormat,
+            ["TOML"] = ParserCategory.DataFormat,
+            ["YAML"] = ParserCategory.DataFormat,
+            ["HTML Entity"] = ParserCategory.Text,
+            ["Unicode Escape"] = ParserCategory.Text,
+            ["Base64"] = ParserCategory.Text
         };
     }
 }

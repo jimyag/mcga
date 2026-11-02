@@ -15,6 +15,7 @@ namespace MCGA
         public static int Main(string[] args)
         {
             AppLogger.Initialize();
+            WindowsUpdateService.CleanupOldBinary();
             AppLogger.Info($"Program.Main entered. Args={args.Length}, BaseDirectory={AppContext.BaseDirectory}");
 
             try
@@ -31,6 +32,7 @@ namespace MCGA
                     _ownsSingleInstanceMutex = true;
                 }
 
+                App.StartupArgument = args.Length > 0 ? args[0] : null;
                 var app = new App();
                 AppLogger.Info("App instance created");
 

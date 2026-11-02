@@ -24,11 +24,15 @@ namespace MCGA
         public AppPreferences Preferences { get; }
 
         private Brush _windowBackground = Brushes.White;
-        private Brush _headerBackground = Brushes.Teal;
+        private Brush _headerBackground = Brushes.White;
         private Brush _cardBackground = Brushes.White;
         private Brush _borderBrushColor = Brushes.LightGray;
         private Brush _textPrimaryBrush = Brushes.Black;
         private Brush _textSecondaryBrush = Brushes.DarkGray;
+        private Brush _accentBrush = Brushes.Teal;
+        private Brush _badgeBackground = Brushes.WhiteSmoke;
+        private Brush _parserBadgeBackground = Brushes.AliceBlue;
+        private Brush _embossedBackground = Brushes.WhiteSmoke;
 
         public Brush WindowBackground { get => _windowBackground; set => SetProperty(ref _windowBackground, value); }
         public Brush HeaderBackground { get => _headerBackground; set => SetProperty(ref _headerBackground, value); }
@@ -36,23 +40,29 @@ namespace MCGA
         public Brush BorderBrushColor { get => _borderBrushColor; set => SetProperty(ref _borderBrushColor, value); }
         public Brush TextPrimaryBrush { get => _textPrimaryBrush; set => SetProperty(ref _textPrimaryBrush, value); }
         public Brush TextSecondaryBrush { get => _textSecondaryBrush; set => SetProperty(ref _textSecondaryBrush, value); }
+        public Brush AccentBrush { get => _accentBrush; set => SetProperty(ref _accentBrush, value); }
+        public Brush BadgeBackground { get => _badgeBackground; set => SetProperty(ref _badgeBackground, value); }
+        public Brush ParserBadgeBackground { get => _parserBadgeBackground; set => SetProperty(ref _parserBadgeBackground, value); }
+        public Brush EmbossedBackground { get => _embossedBackground; set => SetProperty(ref _embossedBackground, value); }
 
-        // Localized Strings
         private string _headerText = "";
+        private string _headerIconGlyph = "\uE8A5";
         private string _historyTooltip = "";
         private string _copyFirstTooltip = "";
         private string _copyResultTooltip = "";
+        private string _closeTooltip = "";
 
         public string HeaderText { get => _headerText; set => SetProperty(ref _headerText, value); }
+        public string HeaderIconGlyph { get => _headerIconGlyph; set => SetProperty(ref _headerIconGlyph, value); }
         public string HistoryTooltip { get => _historyTooltip; set => SetProperty(ref _historyTooltip, value); }
         public string CopyFirstTooltip { get => _copyFirstTooltip; set => SetProperty(ref _copyFirstTooltip, value); }
         public string CopyResultTooltip { get => _copyResultTooltip; set => SetProperty(ref _copyResultTooltip, value); }
+        public string CloseTooltip { get => _closeTooltip; set => SetProperty(ref _closeTooltip, value); }
 
         private readonly DispatcherTimer _dismissTimer;
         private bool _isMouseOver;
         private bool _isFadingOut;
 
-        // Win32 imports to make window non-activating (doesn't take focus)
         [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hwnd, int index);
 
@@ -73,11 +83,12 @@ namespace MCGA
 
             _dismissTimer = new DispatcherTimer(DispatcherPriority.Normal)
             {
-                Interval = TimeSpan.FromSeconds(5)
+                Interval = TimeSpan.FromSeconds(Math.Clamp(preferences.OverlaySeconds, 1, 60))
             };
             _dismissTimer.Tick += DismissTimer_Tick;
 
             UpdateThemeAndLanguage();
+            FitToScreen();
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -93,40 +104,77 @@ namespace MCGA
             _dismissTimer.Start();
         }
 
+        public void SetMaximumHeight(double height)
+        {
+            MaxHeight = Math.Max(180, height);
+            ContentScroller.MaxHeight = Math.Max(120, MaxHeight - 52);
+        }
+
         public void UpdateThemeAndLanguage()
         {
-            // 1. Update text
-            string firstParser = Results.FirstOrDefault()?.ParserName ?? "MCGA";
             string preview = ContentRaw.Replace("\r", " ").Replace("\n", " ");
-            if (preview.Length > 40)
-            {
-                preview = preview.Substring(0, 40) + "...";
-            }
-            HeaderText = $"[{firstParser}] {preview}";
-
+            HeaderText = preview.Length > 64 ? preview.Substring(0, 64) + "..." : preview;
+            HeaderIconGlyph = GlyphFor(Results.FirstOrDefault());
             HistoryTooltip = Preferences.Text(TextKey.History);
             CopyFirstTooltip = Preferences.Text(TextKey.CopyFirstResult);
             CopyResultTooltip = Preferences.Text(TextKey.CopyResult);
+            CloseTooltip = Preferences.Text(TextKey.Close);
 
-            // 2. Update colors
-            if (Preferences.Theme == AppTheme.Light)
+            if (!AppThemeResolver.IsDark(Preferences.Theme))
             {
-                WindowBackground = new SolidColorBrush(Color.FromArgb(0xFA, 0xF4, 0xF7, 0xF6));
-                HeaderBackground = new SolidColorBrush(Color.FromRgb(0x10, 0x34, 0x38));
-                CardBackground = new SolidColorBrush(Color.FromArgb(0xEB, 0xFF, 0xFF, 0xFF));
-                BorderBrushColor = new SolidColorBrush(Color.FromArgb(0x47, 0x59, 0x77, 0x7A));
-                TextPrimaryBrush = new SolidColorBrush(Color.FromRgb(0x08, 0x13, 0x14));
-                TextSecondaryBrush = new SolidColorBrush(Color.FromRgb(0x30, 0x38, 0x39));
+                WindowBackground = Brush("#F4F7F6");
+                HeaderBackground = Brush("#F7FAF9");
+                CardBackground = Brush("#FBFDFD");
+                BorderBrushColor = Brush("#CBD8D6");
+                TextPrimaryBrush = Brush("#142122");
+                TextSecondaryBrush = Brush("#4C6163");
+                AccentBrush = Brush("#1A7E8C");
+                BadgeBackground = Brush("#E2EAE9");
+                ParserBadgeBackground = Brush("#DDEBF2");
+                EmbossedBackground = Brush("#EAF0EF");
             }
             else
             {
-                WindowBackground = new SolidColorBrush(Color.FromArgb(0xFA, 0x10, 0x13, 0x14));
-                HeaderBackground = new SolidColorBrush(Color.FromRgb(0x05, 0x24, 0x29));
-                CardBackground = new SolidColorBrush(Color.FromArgb(0xF5, 0x16, 0x20, 0x21));
-                BorderBrushColor = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
-                TextPrimaryBrush = new SolidColorBrush(Color.FromArgb(0xEB, 0xFF, 0xFF, 0xFF));
-                TextSecondaryBrush = new SolidColorBrush(Color.FromArgb(0xAD, 0xFF, 0xFF, 0xFF));
+                WindowBackground = Brush("#101314");
+                HeaderBackground = Brush("#172022");
+                CardBackground = Brush("#1A2124");
+                BorderBrushColor = Brush("#324246");
+                TextPrimaryBrush = Brush("#F2F7F7");
+                TextSecondaryBrush = Brush("#AFC2C4");
+                AccentBrush = Brush("#63C3D0");
+                BadgeBackground = Brush("#243033");
+                ParserBadgeBackground = Brush("#19333B");
+                EmbossedBackground = Brush("#20292C");
             }
+        }
+
+        private string GlyphFor(ParseResult? result)
+        {
+            if (result == null) return "\uE8A5";
+            return ((App)Application.Current).Model.CategoryFor(result.ParserName) switch
+            {
+                ParserCategory.Generator => "\uE945",
+                ParserCategory.Identifier => "\uE8D7",
+                ParserCategory.Network => "\uE968",
+                ParserCategory.Time => "\uE823",
+                ParserCategory.DataFormat => "\uE943",
+                ParserCategory.Custom => "\uE943",
+                _ => "\uE8A5"
+            };
+        }
+
+        private void FitToScreen()
+        {
+            double workHeight = SystemParameters.WorkArea.Height;
+            MaxHeight = Math.Max(260, workHeight * 0.72);
+            ContentScroller.MaxHeight = Math.Max(180, workHeight * 0.5 - 52);
+        }
+
+        private static SolidColorBrush Brush(string color)
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+            brush.Freeze();
+            return brush;
         }
 
         private void DismissTimer_Tick(object? sender, EventArgs e)
@@ -143,19 +191,17 @@ namespace MCGA
             _isFadingOut = true;
             _dismissTimer.Stop();
 
-            var anim = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(300));
-            anim.Completed += (s, e) =>
-            {
-                ((App)Application.Current).RemoveOverlay(this);
-            };
-            BeginAnimation(OpacityProperty, anim);
+            var animation = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(240));
+            animation.Completed += (_, _) => ((App)Application.Current).RemoveOverlay(this);
+            BeginAnimation(OpacityProperty, animation);
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            FitToScreen();
             Opacity = 0.0;
-            var anim = new DoubleAnimation(0.98, TimeSpan.FromMilliseconds(200));
-            BeginAnimation(OpacityProperty, anim);
+            BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(180)));
+            ((App)Application.Current).RepositionOverlays();
         }
 
         private void Window_MouseEnter(object sender, MouseEventArgs e)
@@ -167,7 +213,6 @@ namespace MCGA
         private void Window_MouseLeave(object sender, MouseEventArgs e)
         {
             _isMouseOver = false;
-            // Dismiss after 2 seconds when mouse leaves
             _dismissTimer.Interval = TimeSpan.FromSeconds(2);
             _dismissTimer.Start();
         }
@@ -180,18 +225,23 @@ namespace MCGA
         private void BtnCopyFirst_Click(object sender, RoutedEventArgs e)
         {
             var first = Results.FirstOrDefault();
-            if (first != null)
-            {
-                ((App)Application.Current).Model.Copy(first.Parsed);
-            }
+            if (first == null) return;
+            var model = ((App)Application.Current).Model;
+            model.Copy(model.ContentFor(first), parseAndRecord: true);
         }
 
         private void BtnCopyResult_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.DataContext is ParseResult res)
+            if (sender is Button button && button.DataContext is ParseResult result)
             {
-                ((App)Application.Current).Model.Copy(res.Parsed);
+                var model = ((App)Application.Current).Model;
+                model.Copy(model.ContentFor(result), parseAndRecord: true);
             }
+        }
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e)
+        {
+            ((App)Application.Current).RemoveOverlay(this);
         }
 
         protected override void OnClosed(EventArgs e)
