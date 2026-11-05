@@ -4,11 +4,18 @@ This file provides guidance to Codex when working with this repository.
 
 ## 项目简介
 
-mcga（My Clipboard Guard Assistant）是剪切板智能解析工具。macOS 版在 `macos/`，本文件主要描述它；Windows 版在 `windows/`。App 常驻菜单栏，监控剪切板变化，统一执行解析器并展示当前结果和历史结果。
+mcga（My Clipboard Guard Assistant）是剪切板智能解析工具。macOS 版在 `macos/`，Windows 版在 `windows/`。App 常驻菜单栏或通知区域，监控剪切板变化，统一执行解析器并展示当前结果和历史结果。
+
+## 双平台约定与验证
+
+- 共同功能的 UI 结构、解析结果和交互语义在 macOS 与 Windows 保持一致，快捷键按平台映射。修改共同功能时检查两端实现、测试和 README，不只更新当前使用的平台。
+- 平台专属能力或限制须在 README 中明确说明，不以一端的实现或测试结果代表另一端。
+- 构建、安装、实际运行、发布和自动更新是不同验收阶段，按实际完成的阶段报告。验证入口与检查项见 [双平台验证](docs/verification.md)。
+- `AGENTS.md` 是项目规则的权威来源，`CLAUDE.md` 只引用它，避免维护两份规则。
 
 ## 常用命令
 
-所有 shell 命令先加载用户 zsh 环境，并在 `macos/` 目录下执行：
+以下 macOS 命令先加载用户 zsh 环境，并在 `macos/` 目录下执行；Windows 命令见验证文档：
 
 ```bash
 source ~/.zshrc && <command>
@@ -22,7 +29,7 @@ source ~/.zshrc && open .build/MCGA.app
 source ~/.zshrc && pkill MCGA
 ```
 
-## 重新安装
+## macOS 重新安装
 
 修改后重新安装 MCGA 时，必须完整执行构建、替换 App 和重启流程，不要只打开 `.build/MCGA.app`：
 
