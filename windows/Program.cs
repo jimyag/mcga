@@ -47,8 +47,8 @@ namespace MCGA
             {
                 AppLogger.Error("Fatal exception in Program.Main", ex);
                 MessageBox.Show(
-                    $"MCGA crashed during startup. Log: {AppLogger.LogPath}\n\n{ex}",
-                    "MCGA startup error",
+                    $"MCGA stopped because of an unexpected error. Log: {AppLogger.LogPath}\n\n{ex}",
+                    "MCGA error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
                 return 1;

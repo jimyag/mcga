@@ -409,44 +409,42 @@ namespace MCGA
             _lastSequence = currentSequence;
             RememberExternalForeground();
 
-            IDataObject? data;
             try
             {
-                data = Clipboard.GetDataObject();
-            }
-            catch
-            {
-                AppLogger.Info("Clipboard read skipped because clipboard is locked");
-                return;
-            }
-            if (data == null) return;
+                var data = Clipboard.GetDataObject();
+                if (data == null) return;
 
-            if (data.GetDataPresent(DataFormats.FileDrop, true)
-                && data.GetData(DataFormats.FileDrop, true) is string[] files
-                && files.Length > 0)
-            {
-                AppendFileHistory(files);
-                return;
-            }
-
-            string? text = data.GetDataPresent(DataFormats.UnicodeText, true)
-                ? data.GetData(DataFormats.UnicodeText, true) as string
-                : data.GetDataPresent(DataFormats.Text, true)
-                    ? data.GetData(DataFormats.Text, true) as string
-                    : null;
-
-            var image = ReadClipboardImage(data);
-            if (ShouldPreferImage(text, data, image.Bitmap))
-            {
-                if (image.Bitmap != null)
+                if (data.GetDataPresent(DataFormats.FileDrop, true)
+                    && data.GetData(DataFormats.FileDrop, true) is string[] files
+                    && files.Length > 0)
                 {
-                    AppendImageHistory(image.Bytes, image.Bitmap);
+                    AppendFileHistory(files);
+                    return;
                 }
-                return;
-            }
 
-            if (string.IsNullOrEmpty(text) || text == CurrentContent) return;
-            ParseText(text);
+                string? text = data.GetDataPresent(DataFormats.UnicodeText, true)
+                    ? data.GetData(DataFormats.UnicodeText, true) as string
+                    : data.GetDataPresent(DataFormats.Text, true)
+                        ? data.GetData(DataFormats.Text, true) as string
+                        : null;
+
+                var image = ReadClipboardImage(data);
+                if (ShouldPreferImage(text, data, image.Bitmap))
+                {
+                    if (image.Bitmap != null)
+                    {
+                        AppendImageHistory(image.Bytes, image.Bitmap);
+                    }
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(text) || text == CurrentContent) return;
+                ParseText(text);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Clipboard read failed; skipping sequence {currentSequence}", ex);
+            }
         }
 
         private void ParseText(string content)

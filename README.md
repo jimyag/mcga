@@ -161,6 +161,12 @@ Requirements:
 - Windows 10/11
 - .NET 8 SDK
 
+Check clipboard read failure recovery in an isolated Windows session (this replaces its clipboard):
+
+```powershell
+dotnet run --project windows-smoke-tests\MCGASmokeTests.csproj
+```
+
 Build and publish a self-contained single-file executable:
 
 ```powershell
@@ -177,6 +183,7 @@ MCGA runs in the Windows notification area. If the icon is hidden under `^`, pin
 
 Windows behavior:
 
+- Clipboard read failures are logged and the affected clipboard change is skipped; monitoring continues on the next change.
 - Closing MCGA panels hides the window; it does not quit the app.
 - To quit MCGA, use `Quit` from the notification area icon menu.
 - Starting a new MCGA process replaces the old running process.

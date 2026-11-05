@@ -37,3 +37,6 @@ jobs:
       - name: Build
         run: dotnet build
         working-directory: ./windows
+
+      - name: Check clipboard read failures
+        run: dotnet run --project windows-smoke-tests/MCGASmokeTests.csproj
