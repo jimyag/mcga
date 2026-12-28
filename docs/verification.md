@@ -4,7 +4,22 @@
 
 运行验收部分是待完整复跑的配方，不代表当前版本已通过双平台实测。
 
-## 构建与已有检查
+## 跨平台版（Go）
+
+`go vet`、`go test` 命令见 [AGENTS.md](../AGENTS.md)，CI 在三个系统上各跑一遍。测试在内存里操作窗口，不碰系统剪贴板。
+
+Linux 实机检查用独立的 `HOME` 和无头 KWin，不影响当前桌面：
+
+```bash
+HOME=<临时目录> XDG_RUNTIME_DIR=<临时目录，权限 700> dbus-run-session -- \
+  kwin_wayland --virtual --width 1600 --height 1000 --socket wl-mcga --exit-with-session <脚本>
+```
+
+脚本里设 `WAYLAND_DISPLAY=wl-mcga`，用 `wl-copy` 复制，检查浮层的位置、高度和倒计时、历史窗口、再次启动时打开已有实例、收到 SIGTERM 后退出。必须换掉 `HOME`：会话会拉起输入法等服务，它们退出时会改写配置。托盘、全局快捷键和开机自启要在真实桌面上检查。
+
+macOS 与 Windows 还需实机检查：托盘、剪贴板监听、粘贴回原应用（macOS 需要辅助功能授权）、全局快捷键、多显示器和缩放下的浮层位置。
+
+## 旧版构建与已有检查
 
 macOS 在 `macos/` 下执行：
 

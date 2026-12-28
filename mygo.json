@@ -1,0 +1,14 @@
+{
+  "name": "MCGA",
+  "slug": "mcga",
+  "identifier": "com.jimyag.mcga",
+  "icon": "resources/icon.png",
+  "out": "build",
+  "macos": {
+    "infoPlist": { "LSUIElement": true }
+  },
+  "linux": {
+    "comment": "Parse what you copy and search what you copied",
+    "categories": ["Utility"]
+  }
+}

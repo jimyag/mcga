@@ -4,7 +4,7 @@ This file provides guidance to Codex when working with this repository.
 
 ## 项目简介
 
-mcga（My Clipboard Guard Assistant）是剪切板智能解析工具。macOS 版在 `macos/`，Windows 版在 `windows/`。App 常驻菜单栏或通知区域，监控剪切板变化，统一执行解析器并展示当前结果和历史结果。
+mcga（My Clipboard Guard Assistant）是剪切板智能解析工具。仓库根目录是用 Go 和 MyGo 写的跨平台版（macOS、Windows、Linux），旧的 macOS 版在 `macos/`，旧的 Windows 版在 `windows/`；跨平台版在两个系统实机验证通过前，发布的仍是旧版。App 常驻菜单栏或通知区域，监控剪切板变化，统一执行解析器并展示当前结果和历史结果。
 
 ## 双平台约定与验证
 
@@ -12,6 +12,32 @@ mcga（My Clipboard Guard Assistant）是剪切板智能解析工具。macOS 版
 - 平台专属能力或限制须在 README 中明确说明，不以一端的实现或测试结果代表另一端。
 - 构建、安装、实际运行、发布和自动更新是不同验收阶段，按实际完成的阶段报告。验证入口与检查项见 [双平台验证](docs/verification.md)。
 - `AGENTS.md` 是项目规则的权威来源，`CLAUDE.md` 只引用它，避免维护两份规则。
+
+## 跨平台版（Go）
+
+```bash
+go vet -tags mygo_nowebview ./...
+go test -tags mygo_nowebview ./...
+go build -tags mygo_nowebview -o tmp/mcga .
+MCGA_PICTURES=$PWD/tmp go test -tags mygo_nowebview -run TestPictures ./internal/app   # 离屏渲染各窗口，用来看界面
+```
+
+```
+main.go                    入口
+internal/core/             解析器。catalog.go 是说明和示例，engine.go 决定注册顺序和结果流
+internal/history/          历史记录和图片文件，兼容旧版两端的 JSON
+internal/clipboard/        剪贴板。wayland_linux.go 直接实现 data-control 协议，其余系统用 MyGo
+internal/app/model.go      监听、解析、复制的状态，除后台工作外只在主线程访问
+internal/app/*view.go      历史、设置窗口；overlay.go 是浮层；widgets.go 是共用控件和配色
+internal/app/paste_*.go    各系统粘贴回原应用；Linux 没有
+package.nix、flake.nix     NixOS 包。改了 go.mod 要更新 vendorHash
+```
+
+- 构建和测试都带 `mygo_nowebview` 标签，不链接网页引擎。
+- MyGo 自带的剪贴板在 Wayland 后台收不到变化，所以 Linux 用自己的实现，不要换回去。
+- 浮层在 Wayland 上靠 `Frameless`、`AlwaysOnTop`、`SkipTaskbar` 三项一起成为 layer-shell 表面，缺一项就无法定位。
+- 视图函数只运行一次，随状态变化的内容要放进函数或 `ui.Dynamic`；视图构建时不写信号。
+- 共同功能只改这一套；旧版只修影响发布的缺陷。
 
 ## 常用命令
 

@@ -1,6 +1,6 @@
 # MCGA - My Clipboard Guard Assistant
 
-Clipboard parser for macOS and Windows. MCGA watches the clipboard, runs built-in and custom parsers, then shows parsed results in a popover and an auto popup.
+Clipboard parser for macOS, Windows, and Linux. MCGA watches the clipboard, runs built-in and custom parsers, then shows parsed results in a popover and an auto popup.
 
 ## Features
 
@@ -29,6 +29,29 @@ Clipboard parser for macOS and Windows. MCGA watches the clipboard, runs built-i
 - Built-in parsers for JWT, PEM certificates, SSH public keys, MAC addresses, data size and rate, UUID, ObjectID, hash, CIDR, IPv4/IPv6, timestamp, HTTP status, number base, Cron, URL, JSON, JSON5, XML, TOML, YAML, HTML entity, Unicode escape, Base64, DNS, video links, and keyword generators.
 - Custom command parsers from local scripts.
 - Automatic updates on macOS through Sparkle and on Windows through GitHub Releases.
+
+## One app for every platform (preview)
+
+The repository root holds a rewrite of MCGA in Go on [MyGo](https://github.com/egoist/mygo): one code base with native UI for macOS, Windows, and Linux. It replaces the Swift app in `macos/` and the WPF app in `windows/` once it has been checked on both systems; until then those are what releases ship, and Linux has only the new app.
+
+![MCGA history on Linux](docs/images/go-history.png)
+
+It reads the same `~/.config/mcga/custom_parsers.json`, and keeps the history files of the apps it replaces. Differences:
+
+- Linux needs GTK 4.14+ and gtk4-layer-shell. On Wayland the compositor must offer the `ext-data-control` or `wlr-data-control` protocol, as KDE Plasma does. GNOME does not, so MCGA says there that it misses new copies.
+- On Linux, `Enter` copies the item and closes the window instead of pasting: Wayland lets no app type into another. Press `Ctrl+V` yourself.
+- On Wayland the desktop assigns the history shortcut, and may ask you to confirm or change the keys. Passwords that a password manager marks as secret are not recorded.
+- Videos show their title, thumbnail, and duration, without an inline player. Images show in the history without a separate viewer, and HEIC files without a preview.
+- A new version opens its release page. It does not install itself yet.
+
+Install on NixOS or with Nix, or build with Go 1.27.3+:
+
+```bash
+nix profile install github:jimyag/mcga
+go build -tags mygo_nowebview -o mcga .
+```
+
+`go tool mygo build` makes the packages of each system (see `mygo.json`). MCGA then lives in the tray: click the icon, or start `mcga` again, to open the history.
 
 ## Screenshots
 

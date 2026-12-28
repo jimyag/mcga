@@ -7,6 +7,29 @@ on:
     branches: [ main ]
 
 jobs:
+  test-go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet -tags mygo_nowebview ./...
+
+      - name: Test
+        run: go test -tags mygo_nowebview ./...
+
+      - name: Build
+        run: go build -tags mygo_nowebview .
+
   test-macos:
     runs-on: macos-15
     defaults:
