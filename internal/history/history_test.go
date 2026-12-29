@@ -88,6 +88,29 @@ func TestText(t *testing.T) {
 	}
 }
 
+func TestGitHubHistory(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "history.json"))
+	add := func(url string) uint64 { return must[uint64](t)(s.AddText(url, nil)) }
+	const pr = "https://github.com/Org/Repo/pull/42"
+	first := add(pr + "/files")
+	s.entries = append(s.entries, Entry{ID: 11, Kind: Text, Original: pr + "/commits/123"})
+	check(t, s.SetPinned(first, true))
+	last := add(pr + "?q=x#discussion")
+	check(t, s.SetResults(first, []core.Result{{Parser: "URL", Parsed: "stale"}}))
+	if got := s.Entries(); len(got) != 1 || got[0].ID != last || !got[0].Pinned || got[0].Original != pr+"?q=x#discussion" || len(got[0].Results) > 0 {
+		t.Fatal(got)
+	}
+	add("https://github.com/org/repo/issues/8")
+	add("https://github.com/Org/Repo/issues/8/comments#test")
+	add("Review " + pr)
+	add("Also review " + pr)
+	add(pr + "/files，" + pr)
+	add(pr + "0")
+	if len(s.Entries()) != 6 {
+		t.Fatal("lost unrelated entries")
+	}
+}
+
 func TestRetentionAndOldFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.json")
 	old := time.Now().AddDate(0, 0, -10)

@@ -86,6 +86,7 @@ func NewEngine(lang Lang, customConfig string, fetch Fetch) *Engine {
 }
 
 var recognizers = []parser{
+	builtin("GitHub", true, parseGitHub),
 	local(VideoDownload, parseVideo),
 	local("JWT", parseJWT),
 	builtin("PEM Certificate", false, parsePEM),

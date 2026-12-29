@@ -161,9 +161,22 @@ func (s *Store) AddText(original string, results []core.Result) (uint64, error) 
 	e := Entry{ID: s.nextID(), Kind: Text, Original: original, Preview: original}
 	if len(original) > core.MaximumInputBytes {
 		e.Original, e.Truncated = "", true
-	} else if i := slices.IndexFunc(s.entries, func(e Entry) bool { return e.Kind == Text && !e.Truncated && e.Original == original }); i >= 0 {
-		e = s.entries[i]
-		s.entries = slices.Delete(s.entries, i, i+1)
+	} else {
+		key := core.GitHubKey(original)
+		s.entries = slices.DeleteFunc(s.entries, func(old Entry) bool {
+			if old.Kind != Text || old.Truncated {
+				return false
+			}
+			if old.Original != original && (key == "" || core.GitHubKey(old.Original) != key) {
+				return false
+			}
+			// A different URL gets a fresh ID so late results cannot overwrite its details.
+			if old.Original == original {
+				e.ID = old.ID
+			}
+			e.Pinned = e.Pinned || old.Pinned
+			return true
+		})
 	}
 	if runes := []rune(e.Preview); len(runes) > previewLength+3 {
 		e.Preview = string(runes[:previewLength]) + "..."
