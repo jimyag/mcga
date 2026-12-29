@@ -6,7 +6,7 @@
 
 ## 跨平台版（Go）
 
-`go vet`、`go test` 命令见 [AGENTS.md](../AGENTS.md)，CI 在三个系统上各跑一遍。测试在内存里操作窗口，不碰系统剪贴板。
+Go 版 CI 在 Linux 上运行 [AGENTS.md](../AGENTS.md) 中的 `go vet` 和 `go test`，构建 Linux 版，并交叉编译 macOS arm64 和 Windows amd64 版。测试在内存里操作窗口，不碰系统剪贴板。
 
 Linux 实机检查用独立的 `HOME` 和无头 KWin，不影响当前桌面：
 
