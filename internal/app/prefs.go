@@ -59,7 +59,7 @@ func defaultShortcut() ui.KeyShortcut {
 
 // LoadPrefs reads the settings. With an error the returned settings are the defaults.
 func LoadPrefs(path string) (*Prefs, error) {
-	saved := savedPrefs{OverlayEnabled: true, OverlaySeconds: 5, AutomaticallyCheckForUpdates: true}
+	saved := savedPrefs{OverlayEnabled: true, OverlaySeconds: 5, HistoryShortcutEnabled: runtime.GOOS == "linux", AutomaticallyCheckForUpdates: true}
 	data, err := os.ReadFile(path)
 	if err == nil {
 		parsed := saved

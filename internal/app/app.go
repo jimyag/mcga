@@ -1,13 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	_ "embed"
 	"errors"
+	"image/png"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -109,7 +112,21 @@ func start(version string) error {
 			})
 		}
 	}()
-	if a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "mcga", Icon: trayIcon, IconIsTemplate: true, ToolTip: "MCGA"}); err != nil {
+	tray := mygo.TrayOptions{ID: "mcga", Icon: trayIcon, IconIsTemplate: true, ToolTip: "MCGA"}
+	if runtime.GOOS == "linux" {
+		// Plasma's panel can be dark even when applications use a light theme.
+		icon := ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+			<rect x="2" y="3" width="20" height="21" rx="4" fill="#1676ce"/>
+			<rect x="7" width="10" height="6" rx="2" fill="white" stroke="#1676ce" stroke-width="1.5"/>
+			<path d="M6 11h12M6 15h12M6 19h8" stroke="white" stroke-width="2"/>
+		</svg>`))
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, icon.Image(64, 64, nil)); err != nil {
+			return err
+		}
+		tray.Icon, tray.IconIsTemplate = buf.Bytes(), false
+	}
+	if a.tray, err = mygo.NewTray(tray); err != nil {
 		return err
 	}
 	a.tray.OnClick(a.toggleHistory)

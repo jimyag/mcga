@@ -140,9 +140,12 @@ func TestPrefsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS == "linux" && p.Shortcut.Peek() != (ui.KeyShortcut{Mods: ui.Super | ui.Shift, Key: ui.KeyV}) {
-		t.Fatal("expected Meta+Shift+V")
+	if runtime.GOOS == "linux" && (!p.ShortcutOn.Peek() || p.Shortcut.Peek() != (ui.KeyShortcut{Mods: ui.Super | ui.Shift, Key: ui.KeyV})) {
+		t.Fatal("expected Meta+Shift+V enabled")
 	}
+	p.ShortcutOn.Set(false)
+	custom := ui.KeyShortcut{Mods: ui.Ctrl | ui.Alt, Key: ui.KeyH}
+	p.Shortcut.Set(custom)
 	p.Lang.Set(core.En)
 	p.Theme.Set("dark")
 	p.OverlaySeconds.Set(9)
@@ -154,7 +157,7 @@ func TestPrefsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Lang.Peek() != core.En || got.Theme.Peek() != "dark" || got.OverlaySeconds.Peek() != 9 || !got.Silent.Peek()["JSON"] || got.Shortcut.Peek() != defaultShortcut() {
+	if got.Lang.Peek() != core.En || got.Theme.Peek() != "dark" || got.OverlaySeconds.Peek() != 9 || !got.Silent.Peek()["JSON"] || got.ShortcutOn.Peek() || got.Shortcut.Peek() != custom {
 		t.Errorf("read back %+v", got)
 	}
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {

@@ -39,7 +39,7 @@ The repository root holds a rewrite of MCGA in Go on [MyGo](https://github.com/e
 It reads the same `~/.config/mcga/custom_parsers.json`, and keeps the history files of the apps it replaces. Differences:
 
 - Linux needs GTK 4.14+ and gtk4-layer-shell. On Wayland the compositor must offer the `ext-data-control` or `wlr-data-control` protocol, as KDE Plasma does. GNOME does not, so MCGA says there that it misses new copies.
-- Enable the history shortcut in Settings. It defaults to `Cmd+Shift+V` on macOS and `Meta+Shift+V` on KDE. Wayland may ask you to confirm or change it. MCGA ignores copies marked secret by a password manager.
+- Linux enables the history shortcut by default (`Super+Shift+V`, called `Meta+Shift+V` on KDE). Saved shortcuts and explicit opt-outs are preserved. On macOS, enable `Cmd+Shift+V` in Settings. Wayland may ask you to confirm or change the keys. MCGA ignores copies marked secret by a password manager.
 - On KDE Wayland, authorize keyboard input under Settings → Shortcut for the current session. After you select an item with `Enter` or `Ctrl+1` through `Ctrl+9`, MCGA closes history and sends `Ctrl+V` to the window that receives focus. Avoid switching windows during paste. Without authorization, paste manually.
 - Click an image to open it in a separate window. Zoom with the wheel or a pinch, drag to pan and double-click to fit. HEIC previews require ImageMagick 7 with HEIC support. MCGA keeps the original and pastes a full-resolution PNG.
 - Choose Preview video in history or the popup to play a stream resolved by `yt-dlp`. Linux playback requires GStreamer with the base, good, bad and libav plugins. The Nix package includes these and ImageMagick. HLS streams that require custom HTTP headers may fail.
