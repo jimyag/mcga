@@ -44,14 +44,15 @@ type offer struct {
 type waylandBoard struct {
 	conn *net.UnixConn
 
-	mu      sync.Mutex // guards writes to conn and everything below
-	nextID  uint32
-	manager uint32
-	device  uint32
-	offers  map[uint32]*offer
-	current *offer
-	sources map[uint32]map[string][]byte
-	closed  bool
+	mu         sync.Mutex // guards writes to conn and everything below
+	nextID     uint32
+	manager    uint32
+	device     uint32
+	offers     map[uint32]*offer
+	current    *offer
+	sources    map[uint32]map[string][]byte
+	lastSource uint32
+	closed     bool
 
 	changed chan struct{} // holds one token while current is unread
 	done    chan struct{}
@@ -206,7 +207,7 @@ func (b *waylandBoard) read() (Content, bool) {
 			text = strings.TrimRight(string(data), "\x00")
 		}
 	}
-	imageMIME, imageAt := pick("image/png", "image/jpeg", "image/gif", "image/webp", "image/tiff", "image/bmp")
+	imageMIME, imageAt := pick("image/png", "image/jpeg", "image/heic", "image/heif", "image/gif", "image/webp", "image/tiff", "image/bmp")
 	if imageMIME != "" && prefersImage(text, imageAt < textAt) {
 		if data, err := b.receive(o, imageMIME); err == nil && len(data) > 0 {
 			return Content{Image: data}, true
@@ -263,12 +264,24 @@ func (b *waylandBoard) WriteFiles(paths []string) error {
 	})
 }
 
+func (b *waylandBoard) OwnsSelection() bool {
+	select {
+	case <-b.done:
+		return false
+	default:
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return !b.closed && b.sources[b.lastSource] != nil && b.current != nil && slices.Contains(b.current.mimes, ownMIME)
+}
+
 func (b *waylandBoard) offer(formats map[string][]byte) error {
 	formats[ownMIME] = nil
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	id := b.newID()
 	b.sources[id] = formats
+	b.lastSource = id
 	err := b.send(b.manager, 0, message{}.uint(id)) // create_data_source
 	for mime := range formats {
 		err = errors.Join(err, b.send(id, 0, message{}.string(mime)))

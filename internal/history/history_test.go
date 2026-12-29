@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -137,6 +138,27 @@ func size(t *testing.T, path string) image.Point {
 }
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
+
+func TestHEIC(t *testing.T) {
+	if _, err := exec.LookPath(magick); err != nil {
+		t.Skip("HEIC requires ImageMagick")
+	}
+	dir := t.TempDir()
+	cmd := exec.Command(magick, "png:-", "heic:-")
+	cmd.Stdin = bytes.NewReader(picture(64, 48, imaging.PNG))
+	data := must[[]byte](t)(cmd.Output())
+	a := must[*Attachment](t)(SaveImage(data, dir))
+	if !bytes.Equal(must[[]byte](t)(os.ReadFile(a.OriginalAssetPath)), data) || filepath.Ext(a.OriginalAssetPath) != ".heic" || size(t, a.AssetPath) != image.Pt(64, 48) {
+		t.Fatal("lost HEIC original or preview")
+	}
+	file := must[*Attachment](t)(PreviewImageFile(a.OriginalAssetPath, dir))
+	if file.ImageWidth != 64 || file.ImageHeight != 48 {
+		t.Fatal(file)
+	}
+	if _, err := SaveImage(data[:18], dir); err == nil {
+		t.Fatal("accepted truncated HEIC")
+	}
+}
 
 func TestImages(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "history.json"))

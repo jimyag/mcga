@@ -51,8 +51,8 @@ type Prefs struct {
 }
 
 func defaultShortcut() ui.KeyShortcut {
-	if runtime.GOOS == "darwin" {
-		return ui.KeyShortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyV}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
+		return ui.KeyShortcut{Mods: ui.Super | ui.Shift, Key: ui.KeyV}
 	}
 	return ui.KeyShortcut{Mods: ui.Ctrl | ui.Alt, Key: ui.KeyH}
 }

@@ -664,7 +664,9 @@ func attachmentPreview(m *Model, a *history.Attachment) {
 	case history.Image:
 		if data, err := os.ReadFile(a.AssetPath); err == nil {
 			if bitmap, err := ui.DecodeBitmap(data); err == nil {
-				ui.Image(bitmap).Fit(ui.Contain).Style(s.MaxWidth(s.Fill), s.MaxHeight(320), s.Radius(6), s.AlignSelf(s.Start))
+				open := func() { showImage(m, a, bitmap) }
+				ui.Image(bitmap).Fit(ui.Contain).Style(s.MaxWidth(s.Fill), s.MaxHeight(320), s.Radius(6), s.AlignSelf(s.Start)).OnClick(open)
+				smallButton(m.tr("查看原图", "View image"), open)
 				return
 			}
 		}

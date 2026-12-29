@@ -1,11 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"image"
+	"image/color"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -135,6 +140,9 @@ func TestPrefsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS == "linux" && p.Shortcut.Peek() != (ui.KeyShortcut{Mods: ui.Super | ui.Shift, Key: ui.KeyV}) {
+		t.Fatal("expected Meta+Shift+V")
+	}
 	p.Lang.Set(core.En)
 	p.Theme.Set("dark")
 	p.OverlaySeconds.Set(9)
@@ -243,6 +251,77 @@ func TestOverlayTimesOut(t *testing.T) {
 	w.Advance(2 * time.Second)
 	if !closed {
 		t.Error("still open")
+	}
+}
+
+func TestImageViewer(t *testing.T) {
+	f := newFixture(t)
+	img := image.NewRGBA(image.Rect(0, 0, 160, 100))
+	for i := 0; i < 100; i++ {
+		img.Set(80, i, color.White)
+	}
+	closed := false
+	w := ui.NewTester(func() {
+		imageViewer(f.Model, ui.NewSignal(ui.NewBitmap(img)), ui.NewSignal(false), func() { closed = true })
+	}, 480, 320)
+	defer w.Close()
+	if err := w.Click("放大"); err != nil || !w.HasText("125%") {
+		t.Fatal(err, w.Texts())
+	}
+	before := w.Image()
+	w.Drag(ui.Point{X: 220, Y: 130}, ui.Point{X: 260, Y: 130})
+	if bytes.Equal(before.Pix, w.Image().Pix) {
+		t.Fatal("drag did not move the image")
+	}
+	if err := w.Click("适应窗口"); err != nil || !w.HasText("100%") {
+		t.Fatal(err, w.Texts())
+	}
+	w.Key(0, ui.KeyEscape)
+	if !closed {
+		t.Fatal("Escape did not close the viewer")
+	}
+}
+
+func TestPreviewStream(t *testing.T) {
+	data := []byte(`{"entries":[{"http_headers":{"Referer":"https://example.org/"},"formats":[
+	{"url":"file:///tmp/foo","ext":"mp4","acodec":"aac","height":8000},
+	{"url":"https://host/silent","ext":"mp4","height":2160,"acodec":"none"},
+	{"url":"https://host/webm","ext":"webm","height":1080,"acodec":"opus"},
+	{"url":"https://host/muxed","ext":"mp4","height":720,"acodec":"aac"}]}]}`)
+	info, _, err := decodeVideo(data)
+	if err != nil || info.Stream != "https://host/muxed" {
+		t.Fatal(info, err)
+	}
+	if _, _, err := decodeVideo([]byte(`{"url":"file:///video.mp4","ext":"mp4"}`)); err == nil {
+		t.Fatal("accepted local video")
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Referer() != "https://example.org/" || r.Header.Get("Range") != "bytes=5-" || r.Header.Get("Cookie") != "" {
+			t.Error("wrong preview headers")
+		}
+		w.Header().Set("Content-Range", "bytes 5-6/7")
+		w.WriteHeader(http.StatusPartialContent)
+	}))
+	defer upstream.Close()
+	info.Stream = upstream.URL
+	info.Headers["Cookie"] = "ignored"
+	url, stop, err := previewURL(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Range", "bytes=5-")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 206 || resp.Header.Get("Content-Range") != "bytes 5-6/7" {
+		t.Fatal(resp.Status)
 	}
 }
 

@@ -85,10 +85,10 @@ func start(version string) error {
 	m := a.m
 	a.overlays = &overlays{m: m, openHistory: a.showHistory}
 	a.history = newHistoryView(m)
-	a.history.openSettings, a.history.close, a.history.canPaste = a.showSettings, a.closeHistory, canPaste
-	a.history.paste = func() { time.AfterFunc(120*time.Millisecond, paste) } // once the app used before has the focus again
+	a.history.openSettings, a.history.close = a.showSettings, a.closeHistory
 	a.history.openUpdate = func() { logError("opening the release", mygo.Shell.OpenExternal(releasesPage)) }
 	a.settings = newSettingsView(m)
+	a.setupPaste()
 	a.settings.version, a.settings.checkUpdates = version, func() { a.checkUpdates(version, true) }
 	a.settings.login.Set(mygo.App.OpenAtLogin())
 

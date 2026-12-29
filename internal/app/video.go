@@ -28,6 +28,8 @@ import (
 
 // VideoInfo is what yt-dlp says about a link.
 type VideoInfo struct {
+	Stream    string
+	Headers   map[string]string
 	Title     string
 	Duration  float64 // seconds
 	Thumbnail *ui.Bitmap
@@ -203,14 +205,17 @@ func (d *Downloads) probe(tool, link, browser string) (*VideoInfo, error) {
 }
 
 type videoJSON struct {
-	Title     string      `json:"title"`
-	Duration  float64     `json:"duration"`
-	Thumbnail string      `json:"thumbnail"`
-	URL       string      `json:"url"`
-	Ext       string      `json:"ext"`
-	Codec     string      `json:"vcodec"`
-	Formats   []videoJSON `json:"formats"`
-	Entries   []videoJSON `json:"entries"`
+	Title     string            `json:"title"`
+	Duration  float64           `json:"duration"`
+	Thumbnail string            `json:"thumbnail"`
+	URL       string            `json:"url"`
+	Ext       string            `json:"ext"`
+	Codec     string            `json:"vcodec"`
+	Audio     string            `json:"acodec"`
+	Height    float64           `json:"height"`
+	Headers   map[string]string `json:"http_headers"`
+	Formats   []videoJSON       `json:"formats"`
+	Entries   []videoJSON       `json:"entries"`
 }
 
 func isWeb(link string) bool {
@@ -228,16 +233,35 @@ func decodeVideo(data []byte) (info *VideoInfo, thumbnail string, err error) {
 	if len(v.Entries) > 0 {
 		v = v.Entries[0]
 	}
-	if !slices.ContainsFunc(append(v.Formats, v), func(f videoJSON) bool {
+	// Match the Swift preview. Download format selection remains up to yt-dlp.
+	var best videoJSON
+	score := -1.0
+	for _, f := range append(v.Formats, v) {
 		known := f.Codec != "" || slices.Contains([]string{"mp4", "webm", "mov", "mkv"}, f.Ext)
-		return f.Codec != "none" && known && isWeb(f.URL)
-	}) {
+		if f.Codec == "none" || !known || !isWeb(f.URL) {
+			continue
+		}
+		rank := f.Height
+		if f.Audio != "" && f.Audio != "none" {
+			rank += 1_000_000
+		}
+		if f.Ext == "mp4" {
+			rank += 100_000
+		}
+		if rank > score {
+			best, score = f, rank
+		}
+	}
+	if best.URL == "" {
 		return nil, "", errNoVideo
+	}
+	if best.Headers == nil {
+		best.Headers = v.Headers
 	}
 	if !isWeb(v.Thumbnail) {
 		v.Thumbnail = ""
 	}
-	return &VideoInfo{Title: cmp.Or(v.Title, "Video"), Duration: v.Duration}, v.Thumbnail, nil
+	return &VideoInfo{Title: cmp.Or(v.Title, "Video"), Duration: v.Duration, Stream: best.URL, Headers: best.Headers}, v.Thumbnail, nil
 }
 
 func fetchPicture(ctx context.Context, link string) (*ui.Bitmap, error) {

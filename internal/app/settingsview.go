@@ -25,6 +25,7 @@ type settingsView struct {
 	boundKeys *ui.Signal[string]
 
 	checkUpdates func()
+	pasteSetting func()
 	version      string
 }
 
@@ -114,6 +115,10 @@ func (v *settingsView) general() {
 			setting(m.tr("浮层停留时间（秒）", "Overlay stays for (seconds)"), func() { number(p.OverlaySeconds, 2, 30) })
 		})
 		section(m.tr("快捷键", "Shortcut"), func() {
+			if v.pasteSetting != nil {
+				v.pasteSetting()
+				ui.Divider()
+			}
 			v.toggle(m.tr("启用历史快捷键", "Enable history shortcut"), p.ShortcutOn)
 			ui.Show(func() bool { return p.ShortcutOn.Get() }, func() {
 				ui.Divider()

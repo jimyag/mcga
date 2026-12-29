@@ -2,8 +2,10 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image/png"
 	"log"
 	"maps"
 	"os"
@@ -190,9 +192,23 @@ func (m *Model) Copy(p Payload) error {
 	case p.File != "":
 		err = m.board.WriteFiles([]string{p.File})
 	case p.Image != "":
+		ext := strings.ToLower(filepath.Ext(p.Image))
+		if ext == ".heic" || ext == ".heif" {
+			// Paste the full image as PNG for applications without an HEIC decoder.
+			img, readErr := history.ReadImage(p.Image)
+			if readErr != nil {
+				err = readErr
+				break
+			}
+			var out bytes.Buffer
+			if err = png.Encode(&out, img); err == nil {
+				err = m.board.WriteImage(out.Bytes(), "image/png")
+			}
+			break
+		}
 		var data []byte
 		if data, err = os.ReadFile(p.Image); err == nil {
-			mime := map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif"}[strings.ToLower(filepath.Ext(p.Image))]
+			mime := map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif"}[ext]
 			if mime == "" {
 				mime = "image/png"
 			}
@@ -247,7 +263,7 @@ func fileAttachment(path, assets string) *history.Attachment {
 	info, err := os.Stat(path)
 	if err == nil && info.Mode().IsRegular() {
 		switch strings.ToLower(filepath.Ext(path)) {
-		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff":
+		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif":
 			if preview, err := history.PreviewImageFile(path, assets); err == nil {
 				a = preview
 			}

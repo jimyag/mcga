@@ -248,9 +248,7 @@ func videoPreview(m *Model, content string) {
 			switch {
 			case st.Info != nil:
 				ui.Text(st.Info.Title).Style(s.FontSize(14), semi, s.MaxLines(3))
-				if st.Info.Thumbnail != nil {
-					ui.Image(st.Info.Thumbnail).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(190), s.Radius(8), s.Background(s.Palette.Surface))
-				}
+				inlineVideo(m, st.Info)
 				if st.Info.Duration > 0 {
 					ui.Text(func() string { return m.Tr("时长：", "Duration: ") + formatSeconds(st.Info.Duration) }).Style(small, muted)
 				}

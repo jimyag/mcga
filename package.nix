@@ -10,6 +10,8 @@
   graphene,
   gtk4,
   gtk4-layer-shell,
+  gst_all_1,
+  imagemagick,
   libglvnd,
   pango,
   vulkan-loader,
@@ -30,7 +32,7 @@
       ./resources/icon.png
     ];
   };
-  vendorHash = "sha256-Hrpt2Qi+CqfKpsuOSAy5krWKPMZXbls4+86Ws9Btmls=";
+  vendorHash = "sha256-krg+Nx45VSXS/d+mDm0JbEfNlXEo53/p0ulp23D9CcI=";
 
   env.CGO_ENABLED = 0;
   tags = [ "mygo_nowebview" ];
@@ -38,6 +40,19 @@
     "-s"
     "-w"
     "-X main.version=0.2.0-dev"
+    "-X github.com/jimyag/mcga/internal/history.magick=${lib.getExe imagemagick}"
+    "-X github.com/jimyag/mcga/internal/app.gstPlugins=${
+      lib.makeSearchPath "lib/gstreamer-1.0" (
+        with gst_all_1;
+        [
+          gstreamer
+          gst-plugins-base
+          gst-plugins-good
+          gst-plugins-bad
+          gst-libav
+        ]
+      )
+    }"
     # The app loads GTK as it runs. A wrapper would rename the process.
     "-r ${
       lib.makeLibraryPath [
@@ -47,6 +62,8 @@
         graphene
         gtk4
         gtk4-layer-shell
+        gst_all_1.gstreamer
+        gst_all_1.gst-plugins-base
         libglvnd
         pango
         vulkan-loader

@@ -39,10 +39,11 @@ The repository root holds a rewrite of MCGA in Go on [MyGo](https://github.com/e
 It reads the same `~/.config/mcga/custom_parsers.json`, and keeps the history files of the apps it replaces. Differences:
 
 - Linux needs GTK 4.14+ and gtk4-layer-shell. On Wayland the compositor must offer the `ext-data-control` or `wlr-data-control` protocol, as KDE Plasma does. GNOME does not, so MCGA says there that it misses new copies.
-- On Linux, `Enter` copies the item and closes the window instead of pasting: Wayland lets no app type into another. Press `Ctrl+V` yourself.
-- On Wayland the desktop assigns the history shortcut, and may ask you to confirm or change the keys. Passwords that a password manager marks as secret are not recorded.
-- Videos show their title, thumbnail, and duration, without an inline player. Images show in the history without a separate viewer, and HEIC files without a preview.
-- A new version opens its release page. It does not install itself yet.
+- Enable the history shortcut in Settings. It defaults to `Cmd+Shift+V` on macOS and `Meta+Shift+V` on KDE. Wayland may ask you to confirm or change it. MCGA ignores copies marked secret by a password manager.
+- On KDE Wayland, authorize keyboard input under Settings → Shortcut for the current session. After you select an item with `Enter` or `Ctrl+1` through `Ctrl+9`, MCGA closes history and sends `Ctrl+V` to the window that receives focus. Avoid switching windows during paste. Without authorization, paste manually.
+- Click an image to open it in a separate window. Zoom with the wheel or a pinch, drag to pan and double-click to fit. HEIC previews require ImageMagick 7 with HEIC support. MCGA keeps the original and pastes a full-resolution PNG.
+- Choose Preview video in history or the popup to play a stream resolved by `yt-dlp`. Linux playback requires GStreamer with the base, good, bad and libav plugins. The Nix package includes these and ImageMagick. HLS streams that require custom HTTP headers may fail.
+- Checking for updates opens the release page. Installation is manual.
 
 Install on NixOS or with Nix, or build with Go 1.27.3+:
 
