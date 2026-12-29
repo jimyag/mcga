@@ -2,6 +2,14 @@ package core
 
 // catalog describes the built-in parsers for the settings window.
 var catalog = map[string]ParserInfo{
+	"GitHub": {
+		Category: Network,
+		Zh:       "通过已登录的 gh 查询 GitHub 仓库简介、PR 和 Issue 标题。同一链接只查一次。",
+		En:       "Uses gh to look up repository descriptions and PR or issue titles once per distinct GitHub link.",
+		Examples: []Example{
+			{Input: "https://github.com/jimyag/mcga/pull/1/files", Zh: "显示 jimyag/mcga #1 的标题。", En: "Shows the title of jimyag/mcga #1."},
+		},
+	},
 	"Video Download": {
 		Category: Network,
 		Zh:       "解析视频信息并提供预览，确认有视频后可下载最高画质到 Downloads。",

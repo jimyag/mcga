@@ -44,6 +44,61 @@ func names(results []Result) []string {
 	return out
 }
 
+func TestGitHubLinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test gh is a shell script")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	log := filepath.Join(dir, "calls")
+	t.Setenv("GH_TEST_CALLS", log)
+	script := `#!/bin/sh
+test "$1 $2 $3" = "api --hostname github.com" || exit 2
+echo "$4" >>"$GH_TEST_CALLS"
+case "$4 $5 $6" in
+ "repos/Org/Repo/issues/7 --jq .title") echo "Merge this";;
+ "repos/Org/Repo/issues/8 --jq .title") echo "Bug";;
+ "repos/Org/Repo --jq .description") echo "Project summary";;
+ *) exit 3;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	e := NewEngine(En, "", offline)
+	const root = "https://github.com/Org/Repo"
+	input := "[review](" + root + "/pull/7/files?ref=private#diff) https://github.com/org/repo/pull/7/commits/123，" + root + "/issues/8?a=b；" + root + "/issues/8#comment " + root + "/ " + root
+	want := []string{"Org/Repo PR #7\nMerge this", "Org/Repo Issue #8\nBug", "Org/Repo\nProject summary"}
+	got := parse(e, input, "", "GitHub")
+	if len(got) != len(want) {
+		t.Fatal(got)
+	}
+	for i, r := range got {
+		if r.Parsed != want[i] {
+			t.Errorf("result %d: %q", i, r.Parsed)
+		}
+	}
+	for _, bad := range []string{"https://github.com.evil.test/Org/Repo", "https://u@github.com/Org/Repo", root + "/pull/7oops", root + "/issues/-1", "https://github.com/u/%2e%2e", "https://github.com/settings/profile"} {
+		if r := parse(e, bad, "", "GitHub"); len(r) != 0 {
+			t.Errorf("unexpected result for %q: %v", bad, r)
+		}
+	}
+	calls, err := os.ReadFile(log)
+	if err != nil || len(strings.Fields(string(calls))) != 3 {
+		t.Fatalf("calls: %s, %v", calls, err)
+	}
+	if got := parse(e, root+"/issues/9", "", "GitHub"); len(got) != 1 || !strings.Contains(got[0].Parsed, "Lookup failed") {
+		t.Fatal(got)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := parse(e, root, "", "GitHub"); len(got) != 1 || !strings.Contains(got[0].Parsed, "Install GitHub CLI") {
+		t.Fatal(got)
+	}
+	if got := parse(e, root, "", "none"); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
 func TestFirstResult(t *testing.T) {
 	e := NewEngine(Zh, "", offline)
 	for input, want := range map[string]string{

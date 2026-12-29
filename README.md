@@ -45,6 +45,7 @@ It reads the same `~/.config/mcga/custom_parsers.json`, and keeps the history fi
 - Click an image to open it in a separate window. Zoom with the wheel or a pinch, drag to pan and double-click to fit. HEIC previews require ImageMagick 7 with HEIC support. MCGA keeps the original and pastes a full-resolution PNG.
 - Choose Preview video in history or the popup to play a stream resolved by `yt-dlp`. Linux playback requires GStreamer with the base, good, bad and libav plugins. The Nix package includes these and ImageMagick. HLS streams that require custom HTTP headers may fail.
 - Checking for updates opens the release page. Installation is manual.
+- The GitHub parser uses GitHub CLI (`gh auth login`) to show repository descriptions and PR or issue titles. It sends the owner, repository and number to github.com, omitting query parameters, fragments and trailing PR or issue paths. Repeated links in a single copy share a lookup. Copying another standalone URL for the same item updates its history entry with the latest URL and preserves pinning. Titles, including those of private items, appear in history and popups. Disable GitHub in Settings to stop lookups.
 
 Install on NixOS or with Nix, or build with Go 1.27.3+:
 
