@@ -29,7 +29,7 @@ internal/history/          历史记录和图片文件，兼容旧版两端的 J
 internal/clipboard/        剪贴板。wayland_linux.go 直接实现 data-control 协议，其余系统用 MyGo
 internal/app/model.go      监听、解析、复制的状态，除后台工作外只在主线程访问
 internal/app/*view.go      历史、设置窗口；overlay.go 是浮层；widgets.go 是共用控件和配色
-internal/app/paste_*.go    各系统粘贴回原应用；Linux 没有
+internal/app/paste_*.go    各系统粘贴回原应用；KDE Wayland 通过 Portal 授权模拟按键
 package.nix、flake.nix     NixOS 包。改了 go.mod 要更新 vendorHash
 ```
 
