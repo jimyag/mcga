@@ -1,6 +1,6 @@
 # MCGA - My Clipboard Guard Assistant
 
-Clipboard parser for macOS and Windows. MCGA watches the clipboard, runs built-in and custom parsers, then shows parsed results in a popover and an auto popup.
+Clipboard parser for macOS, Windows, and Linux. MCGA watches the clipboard, runs built-in and custom parsers, then shows parsed results in a popover and an auto popup.
 
 ## Features
 
@@ -29,6 +29,31 @@ Clipboard parser for macOS and Windows. MCGA watches the clipboard, runs built-i
 - Built-in parsers for JWT, PEM certificates, SSH public keys, MAC addresses, data size and rate, UUID, ObjectID, hash, CIDR, IPv4/IPv6, timestamp, HTTP status, number base, Cron, URL, JSON, JSON5, XML, TOML, YAML, HTML entity, Unicode escape, Base64, DNS, video links, and keyword generators.
 - Custom command parsers from local scripts.
 - Automatic updates on macOS through Sparkle and on Windows through GitHub Releases.
+
+## One app for every platform (preview)
+
+The repository root holds a rewrite of MCGA in Go on [MyGo](https://github.com/egoist/mygo): one code base with native UI for macOS, Windows, and Linux. It replaces the Swift app in `macos/` and the WPF app in `windows/` once it has been checked on both systems; until then those are what releases ship, and Linux has only the new app.
+
+![MCGA history on Linux](docs/images/go-history.png)
+
+It reads the same `~/.config/mcga/custom_parsers.json`, and keeps the history files of the apps it replaces. Differences:
+
+- Linux needs GTK 4.14+ and gtk4-layer-shell. On Wayland the compositor must offer the `ext-data-control` or `wlr-data-control` protocol, as KDE Plasma does. GNOME does not, so MCGA says there that it misses new copies.
+- Linux enables the history shortcut by default (`Super+Shift+V`, called `Meta+Shift+V` on KDE). Saved shortcuts and explicit opt-outs are preserved. On macOS, enable `Cmd+Shift+V` in Settings. Wayland may ask you to confirm or change the keys. MCGA ignores copies marked secret by a password manager.
+- On KDE Wayland, authorize keyboard input under Settings → Shortcut. If the portal grants persistent access, MCGA stores a single-use restore token in `~/.config/mcga/keyboard.restore` and replaces it at each successful restore. Disable automatic paste to forget it. After the portal restarts, MCGA rebinds the history shortcut and requests keyboard access again only with a saved token. KDE may ask for confirmation.
+- Select an item with `Enter` or `Ctrl+1` through `Ctrl+9` to close history and send `Ctrl+V` to the window that receives focus. Avoid switching windows during paste. Without authorization, paste manually.
+- Click an image to open it in a separate window. Zoom with the wheel or a pinch, drag to pan and double-click to fit. HEIC previews require ImageMagick 7 with HEIC support. MCGA keeps the original and pastes a full-resolution PNG.
+- Choose Preview video in history or the popup to play a stream resolved by `yt-dlp`. Linux playback requires GStreamer with the base, good, bad and libav plugins. The Nix package includes these and ImageMagick. HLS streams that require custom HTTP headers may fail.
+- Checking for updates opens the release page. Installation is manual.
+
+Install on NixOS or with Nix, or build with Go 1.27.3+:
+
+```bash
+nix profile install github:jimyag/mcga
+go build -tags mygo_nowebview -o mcga .
+```
+
+`go tool mygo build` makes the packages of each system (see `mygo.json`). MCGA then lives in the tray: click the icon, or start `mcga` again, to open the history.
 
 ## Screenshots
 
